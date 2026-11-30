@@ -75,6 +75,7 @@ log "Installing Ubuntu prerequisites"
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
     ca-certificates \
+    curl \
     git \
     less \
     nix-bin \
