@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ lib, ... }:
 {
   _module.args.wslAgent = lib.mkDefault false;
   imports = [
@@ -8,10 +8,7 @@
     ./ssh.nix
   ];
 
-  home = {
-    preferXdgDirectories = true;
-    packages = [ pkgs.ncdu ];
-  };
+  home.preferXdgDirectories = true;
 
   programs.home-manager.enable = true;
 }

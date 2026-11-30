@@ -100,6 +100,7 @@
       ../../modules/home/kyleh/development.nix
       ../../modules/home/kyleh/tmux.nix
     ];
+    home.packages = [ pkgs.ncdu ];
     home.stateVersion = "26.05";
   };
 
