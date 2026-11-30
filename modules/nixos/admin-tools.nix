@@ -8,6 +8,7 @@
     pkgs.lm_sensors
     pkgs.lsof
     pkgs.nvme-cli
+    pkgs.openssl
     pkgs.pciutils
     pkgs.powertop
     pkgs.smartmontools
