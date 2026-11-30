@@ -119,6 +119,11 @@ inventory. It enables weekly Home Manager generation expiry with a `-7 days`
 cutoff and Nix store cleanup. Integrated Home Manager leaves this expiry service
 disabled; system garbage collection remains separately managed.
 
+Gateway, OCI, Syntax, and WSL use APT's Git, `less`, and SSH client through
+the shared Ubuntu headless profile. Home Manager also generates `htoprc`.
+Ansible provides htop on the servers, and you can install it on WSL when needed.
+Syntax's tmux CPU plugin uses `iostat` from Ubuntu's `sysstat`.
+
 Before the first standalone activation, run the host's Ansible user role. For a
 Home Manager host it preserves the legacy dotfiles checkout for rollback but
 removes only home paths that are still symlinks into that checkout. Build and
@@ -201,11 +206,11 @@ Its first edit keeps a `settings.json.pre-dsc.bak` copy of the prior file.
 The script then sets up Ubuntu WSL2 and runs `scripts/bootstrap-home.sh` inside Ubuntu. On a
 fresh install it stops after installing WSL: reboot if requested, launch Ubuntu
 once to create the `kyleh` Linux user, then rerun the same command. It is safe
-to rerun after a partial install. The Linux bootstrap installs Git inside
-Ubuntu and clones this public repository there; native Windows Git is not
-required. It requires an x86_64 WSL client
-and selects
-`homeConfigurations.wsl`, installs Ubuntu's `nix-bin` and
+to rerun after a partial install. The Linux bootstrap installs Git, `less`,
+and `openssh-client` inside Ubuntu and clones this public repository there.
+On an existing WSL client, run `sudo apt-get install git less openssh-client`
+before switching to the shared headless profile. The bootstrap requires an
+x86_64 WSL client and selects `homeConfigurations.wsl`, installs Ubuntu's `nix-bin` and
 `nix-setup-systemd` packages, validates the flake target, and activates the
 Home Manager generation from the repository's locked inputs. If systemd is not
 running, it stops with the required `/etc/wsl.conf` and PowerShell restart

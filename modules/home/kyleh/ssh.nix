@@ -15,7 +15,7 @@ in
 
   programs.ssh = {
     enable = true;
-    package = pkgs.opensshWithKerberos;
+    package = lib.mkDefault pkgs.opensshWithKerberos;
     enableDefaultConfig = false;
     settings = {
       syntax.HostName = hosts.syntax.fqdn;

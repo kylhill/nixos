@@ -76,8 +76,10 @@ sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
     ca-certificates \
     git \
+    less \
     nix-bin \
-    nix-setup-systemd
+    nix-setup-systemd \
+    openssh-client
 
 sudo usermod --append --groups nix-users "$BOOTSTRAP_USER"
 

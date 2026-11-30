@@ -3,10 +3,6 @@ let
   colors = import ./solarized.nix;
 in
 {
-  # tmux-cpu needs iostat; Ubuntu and NixOS supply awk, sed, core utilities,
-  # and procps (free/ps) in the host environment.
-  home.packages = [ pkgs.sysstat ];
-
   programs.tmux = {
     enable = true;
     baseIndex = 1;
