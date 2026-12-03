@@ -28,14 +28,14 @@ in
         header = colors.blue;
       };
       defaultCommand = "fd --type f --hidden --exclude .git";
-      fileWidgetCommand = "fd --type f --hidden --exclude .git";
-      changeDirWidgetCommand = "fd --type d --hidden --exclude .git";
+      fileWidget.command = "fd --type f --hidden --exclude .git";
+      changeDirWidget.command = "fd --type d --hidden --exclude .git";
       defaultOptions = [
         "--height=40%"
         "--layout=reverse"
         "--border"
       ];
-      fileWidgetOptions = [
+      fileWidget.options = [
         "--preview 'bat --color=always --style=numbers --line-range=:300 {}'"
       ];
       tmux = {
