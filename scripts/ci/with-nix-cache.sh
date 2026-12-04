@@ -49,12 +49,24 @@ system="$(nix eval --impure --raw --expr builtins.currentSystem)"
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
 nix build ".#devShells.$system.default" --out-link "$work_dir/environment"
-nix develop --command bash -c 'command -v shellcheck >/dev/null'
-# A cache is an optimization: a publication failure must not hide test results.
-if ! (
-  flock -w 120 9 || exit "$?"
-  nix copy --to "$cache_url?compression=zstd" "$work_dir/environment"
-) 9>"$cache_dir/.publish.lock"; then
-  echo 'Warning: could not publish the development environment to the binary cache.' >&2
-fi
-nix develop --command "$@"
+# The inner Bash expands its own positional parameters.
+# shellcheck disable=SC2016
+nix develop --command bash -euc '
+  command -v shellcheck >/dev/null || {
+    echo "ShellCheck is missing from the development environment." >&2
+    exit 1
+  }
+  cache_dir="$1"
+  cache_url="$2"
+  environment="$3"
+  shift 3
+  # A cache is an optimization: a publication failure must not hide test results.
+  if ! (
+    flock -w 120 9 || exit "$?"
+    TIMEFORMAT="Nix cache publication: %3R s"
+    time nix copy --to "$cache_url?compression=zstd" "$environment"
+  ) 9>"$cache_dir/.publish.lock"; then
+    echo "Warning: could not publish the development environment to the binary cache." >&2
+  fi
+  exec "$@"
+' bash "$cache_dir" "$cache_url" "$work_dir/environment" "$@"

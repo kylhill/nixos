@@ -30,25 +30,29 @@ case "$1" in
         [[ ${FAIL_COPY:-} != 1 ]] || exit 32
         ;;
     develop)
-        if [[ $3 == bash ]]; then
-            [[ ${FAIL_PROBE:-} != 1 ]] || exit 33
-        else
-            [[ $3 == fixture-validation && $4 == 'argument with spaces' ]]
-            # Validation must keep cleanup excluded for its entire lifetime.
-            if flock -n -x "$CI_NIX_BINARY_CACHE_DIR/.lifecycle.lock" true; then
-                echo 'Validation lost the lifecycle lock' >&2
-                exit 99
-            fi
-            [[ $NIX_CONFIG == *'trusted=true&priority=10'* ]]
-            [[ $NIX_CONFIG == *'trusted=true&priority=20'* ]]
-            [[ $NIX_CONFIG == *'require-sigs = true'* ]]
-            exit "${COMMAND_STATUS:-0}"
-        fi
+        [[ ${FAIL_DEVELOP:-} != 1 ]] || exit 33
+        shift 2
+        exec "$@"
         ;;
     *) exit 98 ;;
 esac
 NIX
-chmod +x "$fixture_dir/bin/nix"
+cat > "$fixture_dir/bin/fixture-validation" <<'VALIDATION'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $1 == 'argument with spaces' ]]
+# Validation must keep cleanup excluded for its entire lifetime.
+if flock -n -x "$CI_NIX_BINARY_CACHE_DIR/.lifecycle.lock" true; then
+    echo 'Validation lost the lifecycle lock' >&2
+    exit 99
+fi
+[[ $NIX_CONFIG == *'trusted=true&priority=10'* ]]
+[[ $NIX_CONFIG == *'trusted=true&priority=20'* ]]
+[[ $NIX_CONFIG == *'require-sigs = true'* ]]
+exit "${COMMAND_STATUS:-0}"
+VALIDATION
+printf '#!/usr/bin/env bash\nexit 0\n' > "$fixture_dir/bin/shellcheck"
+chmod +x "$fixture_dir/bin/"*
 export PATH="$fixture_dir/bin:$PATH"
 export NIX_CONFIG='require-sigs = true'
 helper="$repo_dir/scripts/ci/with-nix-cache.sh"
@@ -65,6 +69,7 @@ run_case() {
 }
 # Whole expired generations disappear; current and previous metadata/NARs survive.
 run_case 0
+[[ $(grep -c '^develop ' "$CACHE_TEST_LOG") == 1 ]]
 [[ ! -e "$CI_NIX_BINARY_CACHE_DIR/2000-01" ]]
 for generation in "$previous_month" "$month"; do
     [[ -f "$CI_NIX_BINARY_CACHE_DIR/$generation/fixture.narinfo" ]]
@@ -85,12 +90,12 @@ run_case 0
 # Failures before publication stop validation. Export failures do not mask results.
 export FAIL_BUILD=1
 run_case 31
-if grep -Eq '^copy|fixture-validation' "$CACHE_TEST_LOG"; then exit 1; fi
+if grep -Eq '^copy' "$CACHE_TEST_LOG"; then exit 1; fi
 unset FAIL_BUILD
-export FAIL_PROBE=1
+export FAIL_DEVELOP=1
 run_case 33
-if grep -Eq '^copy|fixture-validation' "$CACHE_TEST_LOG"; then exit 1; fi
-unset FAIL_PROBE
+if grep -Eq '^copy' "$CACHE_TEST_LOG"; then exit 1; fi
+unset FAIL_DEVELOP
 export FAIL_COPY=1 COMMAND_STATUS=7
 run_case 7
 grep -q 'could not publish' "$fixture_dir/output"
