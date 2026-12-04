@@ -32,6 +32,9 @@ case "$1" in
     develop)
         [[ ${FAIL_DEVELOP:-} != 1 ]] || exit 33
         shift 2
+        if [[ ${MISSING_SHELLCHECK:-} == 1 ]]; then
+            export PATH="${0%/*}"
+        fi
         exec "$@"
         ;;
     *) exit 98 ;;
@@ -40,6 +43,7 @@ NIX
 cat > "$fixture_dir/bin/fixture-validation" <<'VALIDATION'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'validate\n' >> "$CACHE_TEST_LOG"
 [[ $1 == 'argument with spaces' ]]
 # Validation must keep cleanup excluded for its entire lifetime.
 if flock -n -x "$CI_NIX_BINARY_CACHE_DIR/.lifecycle.lock" true; then
@@ -100,6 +104,13 @@ export FAIL_COPY=1 COMMAND_STATUS=7
 run_case 7
 grep -q 'could not publish' "$fixture_dir/output"
 unset FAIL_COPY COMMAND_STATUS
+# A successfully entered shell without ShellCheck must stop before either action.
+rm -- "$fixture_dir/bin/shellcheck"
+ln -s "$(command -v bash)" "$fixture_dir/bin/bash"
+ln -s "$(command -v flock)" "$fixture_dir/bin/flock"
+MISSING_SHELLCHECK=1 run_case 1
+grep -Fq 'ShellCheck is missing' "$fixture_dir/output"
+if grep -Eq '^(copy |validate$)' "$CACHE_TEST_LOG"; then exit 1; fi
 # PR validation mounts archives rather than a shared writable /nix store.
 workflow=pull-request
     grep -Fq '/opt/cache/nix:/opt/cache/nix' "$repo_dir/.forgejo/workflows/$workflow.yml"
