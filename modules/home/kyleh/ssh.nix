@@ -26,6 +26,7 @@ in
 
       trusted = lib.hm.dag.entryBefore [ "root-hosts" ] {
         header = "Host syntax ${hosts.syntax.fqdn} syntax.l.tacomafia.net gateway gateway.tacomafia.net ${hosts.gateway.fqdn} gateway.*.tacomafia.net oci oci.tacomafia.net ${hosts.oci.fqdn} 192.168.1.30 192.168.?.1 192.168.6.6";
+        KexAlgorithms = "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,ecdh-sha2-nistp384,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512";
         AddKeysToAgent = "yes";
         ForwardAgent = true;
         KbdInteractiveAuthentication = false;
