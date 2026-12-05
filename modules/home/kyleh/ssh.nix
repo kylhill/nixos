@@ -63,6 +63,7 @@ in
       };
 
       ${hosts.git.fqdn} = {
+        KexAlgorithms = "mlkem768x25519-sha256,ecdh-sha2-nistp384";
         KbdInteractiveAuthentication = false;
         PasswordAuthentication = false;
         Port = hosts.git.port;
