@@ -4,6 +4,8 @@ param(
     [ValidateSet('Home', 'Work')]
     [string]$Profile,
 
+    [string]$DotfilesConfig,
+
     [switch]$Verify,
 
     [switch]$WindowsOnly
@@ -69,7 +71,11 @@ foreach ($configuration in $configurationFiles) {
 
 if ($Verify) { & $verifyScript -Profile $Profile }
 
-& $sshConfigProvision
+if ($DotfilesConfig) {
+    & $sshConfigProvision -DotfilesConfig $DotfilesConfig
+} else {
+    & $sshConfigProvision
+}
 & $sshProvision
 
 if ($WindowsOnly) {

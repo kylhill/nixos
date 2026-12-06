@@ -242,20 +242,26 @@ a current supported mechanism is verified for this baseline. Some Edge for
 Business policies only affect applicable work profiles. Application selection
 and installation exceptions belong in the package manifests.
 
-Windows bootstrap prompts without echo for an optional SOPS age secret key. It
-installs the Windows OpenSSH client config from `windows/ssh-config` at
-`%USERPROFILE%\.ssh\config`, creates `config.d` for drop-ins, and saves an existing
-config once as `config.pre-bootstrap.bak` before replacing it. It then
-decrypts the shared SSH identity in a restricted temporary Windows directory,
-adds it to the OpenSSH agent configured by DSC, then removes the temporary
-private key. Standalone SSH provisioning requires the agent to be running with
-Automatic startup; apply `windows/configuration.winget` first. Leaving the prompt
-blank skips loading the key. The WSL home starts
-`wsl2-ssh-agent` as a user service and exposes its socket through `SSH_AUTH_SOCK`;
-WSL does not receive a private key file. Check `ssh-add -l` in PowerShell and a
-new WSL shell after bootstrap. If an older bootstrap created
-`~/.ssh/id_ed25519` in WSL, remove that legacy file after confirming the Windows
-agent contains the key.
+Windows bootstrap copies `ssh/config` from a sibling `dotfiles` checkout to
+`%USERPROFILE%\.ssh\config` and saves the previous config once as
+`config.pre-bootstrap.bak`. Pass `-DotfilesConfig` to `windows/bootstrap.ps1`
+or `windows/provision-ssh-config.ps1` to use a copy of the file from an
+authorized checkout. The dotfiles repository requires authentication. Place
+the file locally before bootstrap so provisioning can run without Git or an
+agent. Rerun the config provisioner after updating the portable file.
+
+Bootstrap prompts for an optional SOPS age key without echo. It uses a
+restricted temporary directory to load the existing private key into the
+Windows OpenSSH agent, then removes the temporary key file. Apply
+`windows/configuration.winget` first when provisioning the agent separately.
+Windows and WSL select the administrator identity by public key. WSL's
+`wsl2-ssh-agent` user service bridges the Windows agent via `SSH_AUTH_SOCK`.
+Check `ssh-add -l` from PowerShell and WSL. Remove a legacy
+`~/.ssh/id_ed25519` on WSL after confirming the Windows agent contains the key.
+
+Windows, WSL and Pang14 forward automatically to Syntax. Managed hosts
+can authenticate using an available agent. Use `ssh -A -S none <host>` for
+an explicit forwarding session.
 
 On WSL, `./apply.sh switch` always selects the generic `wsl` home rather than
 the Windows-derived hostname. Update locked inputs separately with
@@ -269,18 +275,11 @@ Manager through NixOS.
 ### Syntax: local-only agent in persistent tmux
 
 `homes/syntax.nix` enables Home Manager's native `ssh-agent.service` at the user
-`default.target`. An empty agent after start/restart is expected: keys load
-on demand, not at service startup. SOPS provisions the existing keys as described
-below; it does not load it into the agent or copy plaintext into the Nix store.
-
-Bash logins, tmux global/session environments and environment.d select
-`$XDG_RUNTIME_DIR/ssh-agent.socket`, replacing incoming forwarding sockets.
-There is no forwarding selector or fallback. Trusted-host forwarding still
-forwards this **local** agent onward; shared `AddKeysToAgent yes` and normal
-`ControlMaster auto`/ten-minute multiplexing remain unchanged. SSH adds a key
-when it uses that key to authenticate to a destination in the shared trusted-host
-block. Other destinations (including GitHub) can use the private key directly
-without adding it to the agent. Encrypted keys may prompt when used.
+`default.target`. Bash logins, tmux and environment.d select its socket at
+`$XDG_RUNTIME_DIR/ssh-agent.socket`, which takes precedence over incoming agent
+sockets in interactive shells. SSH can use the locally provisioned identity
+directly. Load it with `ssh-add ~/.ssh/id_ed25519` when an explicit forwarding
+session needs it.
 
 `homes/syntax.nix` owns automatic interactive login attachment and the stable
 socket's global/session hooks; `modules/home/kyleh/tmux.nix` stays portable.
@@ -320,6 +319,7 @@ Home Manager owns the key pairs on Syntax. Ansible owns the age identity,
 account setup, authorized keys, and systemd linger. Linger keeps Syntax's user
 services available without an interactive login. The Syntax Bash profile
 provides `do-updates` as an alias for `~/infra/update.sh`.
+
 
 ## Development environment
 

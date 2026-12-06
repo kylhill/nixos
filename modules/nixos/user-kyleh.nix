@@ -51,6 +51,8 @@ in
     };
     useGlobalPkgs = true;
     users.${config.infrastructure.user.name} = {
+      _module.args.sshWorkstation = true;
+      _module.args.sshLocalIdentity = true;
       imports = [
         ../home/kyleh
         ../home/kyleh/nix-index.nix

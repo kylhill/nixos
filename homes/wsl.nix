@@ -1,6 +1,6 @@
 { lib, pkgs, ... }:
 {
-  _module.args.wslAgent = true;
+  _module.args.sshWorkstation = true;
 
   imports = [
     ../modules/home/kyleh

@@ -1,6 +1,7 @@
 { lib, ... }:
 {
-  _module.args.wslAgent = lib.mkDefault false;
+  _module.args.sshWorkstation = lib.mkDefault false;
+  _module.args.sshLocalIdentity = lib.mkDefault false;
   imports = [
     ./bash.nix
     ./git.nix

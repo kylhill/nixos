@@ -3,14 +3,23 @@
   lib,
   networkHosts,
   pkgs,
-  wslAgent,
+  sshWorkstation,
+  sshLocalIdentity,
   ...
 }:
 let
   hosts = networkHosts;
-  identityFile = "${config.home.homeDirectory}/.ssh/id_ed25519";
+  adminPublicKey = (import ../../../lib/inventory.nix).user.sshPublicKey;
+  syntaxHosts = "syntax ${hosts.syntax.fqdn} syntax.l.tacomafia.net 192.168.1.30";
+  managedHosts = "gateway ${hosts.gateway.fqdn} gateway.tacomafia.net 192.168.1.1 oci ${hosts.oci.fqdn} oci.tacomafia.net 192.168.6.6 unifi-vm.l.tacomafia.net";
+  rootHosts = "htpc htpc.l.tacomafia.net htpc? htpc?.l.tacomafia.net kvm kvm.l.tacomafia.net";
+  identityFile = if sshLocalIdentity then "~/.ssh/id_ed25519" else "~/.ssh/id_ed25519-admin.pub";
 in
 {
+  home.file.".ssh/id_ed25519-admin.pub" = lib.mkIf (!sshLocalIdentity) {
+    text = adminPublicKey + "\n";
+  };
+
   systemd.user.tmpfiles.rules = [ "d %h/.cache/ssh 0700 - - -" ];
 
   programs.ssh = {
@@ -24,11 +33,16 @@ in
 
       "htpc htpc? kvm wap wap? sw-16".HostName = "%h.l.tacomafia.net";
 
-      trusted = lib.hm.dag.entryBefore [ "root-hosts" ] {
-        header = "Host syntax ${hosts.syntax.fqdn} syntax.l.tacomafia.net gateway gateway.tacomafia.net ${hosts.gateway.fqdn} gateway.*.tacomafia.net oci oci.tacomafia.net ${hosts.oci.fqdn} 192.168.1.30 192.168.?.1 192.168.6.6";
-        KexAlgorithms = "mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,ecdh-sha2-nistp384,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512";
-        AddKeysToAgent = "yes";
-        ForwardAgent = true;
+      syntax-forwarding = lib.hm.dag.entryBefore [ "managed" ] {
+        header = "Host ${syntaxHosts}";
+        ForwardAgent = sshWorkstation;
+      };
+
+      managed = {
+        header = "Host ${syntaxHosts} ${managedHosts}";
+        ControlMaster = "auto";
+        ControlPath = "~/.cache/ssh/%C.sock";
+        ControlPersist = "10m";
         KbdInteractiveAuthentication = false;
         PasswordAuthentication = false;
         StrictHostKeyChecking = "accept-new";
@@ -36,11 +50,17 @@ in
       };
 
       root-hosts = {
-        header = "Host htpc htpc.l.tacomafia.net htpc? htpc?.l.tacomafia.net kvm kvm.l.tacomafia.net";
+        header = "Host ${rootHosts}";
         KbdInteractiveAuthentication = false;
         PasswordAuthentication = false;
         StrictHostKeyChecking = "accept-new";
         User = "root";
+      };
+
+      admin-identity = {
+        header = "Host ${syntaxHosts} ${managedHosts} ${rootHosts} github.com ${hosts.git.fqdn}";
+        IdentityFile = identityFile;
+        IdentitiesOnly = true;
       };
 
       network-devices = {
@@ -56,33 +76,20 @@ in
 
       "github.com" = {
         User = "git";
-      }
-      // lib.optionalAttrs (!wslAgent) {
-        IdentityFile = identityFile;
-        IdentitiesOnly = true;
       };
 
       ${hosts.git.fqdn} = {
-        KexAlgorithms = "mlkem768x25519-sha256,ecdh-sha2-nistp384";
         KbdInteractiveAuthentication = false;
         PasswordAuthentication = false;
         Port = hosts.git.port;
         StrictHostKeyChecking = "accept-new";
         User = "git";
-      }
-      // lib.optionalAttrs (!wslAgent) {
-        IdentityFile = identityFile;
-        IdentitiesOnly = true;
       };
 
       "*" = {
         ConnectTimeout = 10;
-        ControlMaster = "auto";
-        ControlPath = "~/.cache/ssh/%C.sock";
-        ControlPersist = "10m";
         ForwardAgent = false;
         HashKnownHosts = true;
-        IdentityFile = if wslAgent then "none" else identityFile;
         ServerAliveCountMax = 3;
         ServerAliveInterval = 60;
         User = config.home.username;

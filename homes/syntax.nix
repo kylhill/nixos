@@ -5,6 +5,8 @@
   ...
 }:
 {
+  _module.args.sshLocalIdentity = true;
+
   imports = [
     inputs.sops-nix.homeManagerModules.sops
     ../modules/home/kyleh
