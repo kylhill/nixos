@@ -125,7 +125,6 @@ collection.
 Gateway, OCI, Syntax, and WSL use APT's Git, `less`, and SSH client through
 the shared Ubuntu headless profile. Home Manager also generates `htoprc`.
 Ansible provides htop on the servers, and you can install it on WSL when needed.
-Syntax's tmux CPU plugin uses `iostat` from Ubuntu's `sysstat`.
 
 Ansible provisions and activates the standalone homes on Syntax, Gateway, and
 OCI. To apply a standalone configuration from the repository as its user:
@@ -212,6 +211,19 @@ running, it stops with the required `/etc/wsl.conf` and PowerShell restart
 instructions. Flakes are enabled for the bootstrap process through `NIX_CONFIG`,
 which is explicitly passed to the refreshed user processes; bootstrap does not
 write a user `nix.conf`. Later, `apply.sh` supplies the required feature settings.
+
+Before the first Home Manager activation on a fresh WSL account, save the
+Ubuntu skeleton files from the Ubuntu shell:
+
+```bash
+backup=$(mktemp -d "$HOME/.pre-home-manager.XXXXXXXX") &&
+    mv -- "$HOME/.bashrc" "$HOME/.profile" "$backup/"
+```
+
+On an existing account, review the files named in Home Manager's collision
+report and save any customizations before moving them. Rerun the same
+PowerShell bootstrap command after clearing the conflicts. Home Manager
+checks for conflicts on every activation.
 
 The DSC documents own native Windows packages, policies, fonts, and Terminal
 settings. Registry state is grouped into separate machine-wide and current-user

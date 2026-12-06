@@ -15,36 +15,25 @@ in
     prefix = "C-a";
     terminal = "tmux-256color";
 
-    plugins = [
-      pkgs.tmuxPlugins.vim-tmux-navigator
-      {
-        plugin = pkgs.tmuxPlugins.cpu;
-        extraConfig = ''
-          set -g @cpu_percentage_format "%3.1f%%"
-          set -g @ram_percentage_format "%3.1f%%"
-
-          set -g status-interval 5
-          set -g status-left-length 100
-          set -g status-right-length 100
-          set -g status-style "bg=${colors.base01},fg=${colors.base1}"
-          set -g pane-border-style "fg=${colors.base01}"
-          set -g pane-active-border-style "fg=${colors.blue}"
-          set -g message-style "bg=${colors.base01},fg=${colors.base1}"
-
-          set -g status-left "#[bg=${colors.green},fg=${colors.base03}]#{?client_prefix,#[bg=${colors.yellow}],} 󱄅 #[fg=${colors.green},bg=${colors.base01}]#{?client_prefix,#[fg=${colors.yellow}],}"
-          set -g status-right " #[fg=${colors.blue},bg=${colors.base01},nobold,nounderscore,noitalics]#[fg=${colors.base03},bg=${colors.blue}]  #{cpu_percentage}  #[fg=${colors.green},bg=${colors.blue},nobold,nounderscore,noitalics]#[fg=${colors.base03},bg=${colors.green}]  #{ram_percentage} "
-
-          setw -g window-status-style "fg=${colors.base1},bg=${colors.base01}"
-          setw -g window-status-current-style "fg=${colors.base1},bg=${colors.base02}"
-          setw -g window-status-format "#[fg=${colors.base1},bg=${colors.base01}] #I #W"
-          setw -g window-status-current-format "#[fg=${colors.base01},bg=${colors.base02}]#[fg=${colors.base1},bg=${colors.base02}] #I #W #[fg=${colors.base02},bg=${colors.base01}]"
-          setw -g window-status-activity-style "bold"
-          setw -g window-status-bell-style "bold"
-        '';
-      }
-    ];
+    plugins = [ pkgs.tmuxPlugins.vim-tmux-navigator ];
 
     extraConfig = ''
+      set -g status-left-length 100
+      set -g status-style "bg=${colors.base01},fg=${colors.base1}"
+      set -g pane-border-style "fg=${colors.base01}"
+      set -g pane-active-border-style "fg=${colors.blue}"
+      set -g message-style "bg=${colors.base01},fg=${colors.base1}"
+
+      set -g status-left "#[bg=${colors.green},fg=${colors.base03}]#{?client_prefix,#[bg=${colors.yellow}],} 󱄅 #[fg=${colors.green},bg=${colors.base01}]#{?client_prefix,#[fg=${colors.yellow}],}"
+      set -g status-right ""
+
+      setw -g window-status-style "fg=${colors.base1},bg=${colors.base01}"
+      setw -g window-status-current-style "fg=${colors.base1},bg=${colors.base02}"
+      setw -g window-status-format "#[fg=${colors.base1},bg=${colors.base01}] #I #W"
+      setw -g window-status-current-format "#[fg=${colors.base01},bg=${colors.base02}]#[fg=${colors.base1},bg=${colors.base02}] #I #W #[fg=${colors.base02},bg=${colors.base01}]"
+      setw -g window-status-activity-style "bold"
+      setw -g window-status-bell-style "bold"
+
       set -as terminal-features ',xterm-256color:RGB'
       set -ag update-environment WAYLAND_DISPLAY
 
