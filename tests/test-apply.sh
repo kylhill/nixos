@@ -5,20 +5,25 @@ set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 fixture_dir=$(mktemp -d)
 trap 'rm -rf -- "$fixture_dir"' EXIT
-mkdir -p "$fixture_dir/repo" "$fixture_dir/tools/bin"
+mkdir -p "$fixture_dir/repo" "$fixture_dir/tools/bin" "$fixture_dir/activation"
+export HOME="$fixture_dir/home"
+export XDG_STATE_HOME="$fixture_dir/state"
+export FIXTURE_ACTIVATION="$fixture_dir/activation"
+unset HOME_MANAGER_BACKUP_EXT
 export FIXTURE_GREP
 FIXTURE_GREP=$(command -v grep)
-for tool in bash cat dirname rm; do
+for tool in bash cat dirname mkdir mv rm; do
     ln -s "$(command -v "$tool")" "$fixture_dir/tools/bin/$tool"
 done
 cp "$repo_dir/apply.sh" "$fixture_dir/repo/"
-for tool in home-manager hostname nixos-rebuild sudo grep; do
+for tool in home-manager hostname nixos-rebuild sudo grep nix activate; do
     {
         printf '#!%s\n' "$(command -v bash)"
         tail -n +2 "$repo_dir/tests/fixtures/apply-tool"
     } > "$fixture_dir/tools/bin/$tool"
     chmod +x "$fixture_dir/tools/bin/$tool"
 done
+mv "$fixture_dir/tools/bin/activate" "$FIXTURE_ACTIVATION/activate"
 export PATH="$fixture_dir/tools/bin"
 export FIXTURE_LOG="$fixture_dir/calls"
 
@@ -77,6 +82,25 @@ run_case syntax invalid 2
 export FAIL_APPLY_TOOL=home-manager
 run_case syntax switch 17
 [[ $calls == home-manager* ]]
+unset FAIL_APPLY_TOOL
+run_case syntax switch 0
+[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#syntax" ]]
+
+run_case gateway expire 0
+[[ $calls == "nix eval --raw path:$fixture_dir/repo#homeConfigurations.gateway.config.services.home-manager.autoExpire.timestamp"$'\n'"home-manager expire-generations -7 days" ]]
+
+mkdir -p "$XDG_STATE_HOME/nix/profiles/profile/bin" "$HOME/.nix-profile/bin"
+mv "$fixture_dir/tools/bin/home-manager" "$XDG_STATE_HOME/nix/profiles/profile/bin/"
+run_case oci switch 0
+[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#oci" ]]
+mv "$XDG_STATE_HOME/nix/profiles/profile/bin/home-manager" "$HOME/.nix-profile/bin/"
+run_case oci switch 0
+[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#oci" ]]
+rm "$HOME/.nix-profile/bin/home-manager"
+
+run_case oci switch 0
+[[ $calls == "nix build --no-link --print-out-paths path:$fixture_dir/repo#homeConfigurations.oci.activationPackage"$'\n'"activate pre-home-manager" ]]
+
 export FAIL_APPLY_TOOL=sudo
 run_case pang14 switch 17
 [[ $calls == sudo* ]]

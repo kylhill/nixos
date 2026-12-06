@@ -115,9 +115,12 @@ authorized keys, Nix bootstrap, and systemd linger remain Ansible-owned.
 
 The standalone flake constructor initializes `home.username` from the shared
 user inventory and `home.homeDirectory` and `home.stateVersion` from the home
-inventory. It enables weekly Home Manager generation expiry with a `-7 days`
-cutoff and Nix store cleanup. Integrated Home Manager leaves this expiry service
-disabled; system garbage collection remains separately managed.
+inventory. Home Manager expires generations after seven days. Syntax and WSL
+run expiry through a weekly user timer. Ansible maintenance runs `./apply.sh
+expire` as the operator on Gateway and OCI, where user managers do not linger.
+WSL's timer also collects unreachable store paths. Ansible maintenance collects
+the shared Nix store on the Ubuntu servers, and native NixOS uses system garbage
+collection.
 
 Gateway, OCI, Syntax, and WSL use APT's Git, `less`, and SSH client through
 the shared Ubuntu headless profile. Home Manager also generates `htoprc`.
@@ -299,7 +302,7 @@ operator age recipient. Syntax alone provisions `~/.ssh/ubnt-20220508` (mode
 do not. The existing network-device SSH configuration continues to use that path.
 
 Syntax uses Home Manager's `sops-nix` user service at login and activation.
-Its existing operator age identity must be installed separately at
+Ansible provisions Syntax's operator age identity at
 `~/.config/sops/age/keys.txt` with mode `0600`. Windows bootstrap prompts for an
 operator age identity and discards it after loading the agent. Pang14 keeps
 system-level provisioning, using its existing `/var/lib/sops-nix/key.txt`
@@ -309,10 +312,10 @@ and are not bootstrapped from the SSH key being provisioned.
 
 Before activation, preserve any different existing key pair outside these
 managed paths: SOPS replaces the paths with symlinks to runtime secrets.
-On standalone Syntax, Ansible must leave these key pairs and its age identity
-unmanaged while retaining ownership of account setup and authorized keys.
-Ansible-managed systemd linger keeps Syntax's user services available without
-an interactive login. Key passphrases, if present, remain unchanged.
+Home Manager owns the key pairs on Syntax. Ansible owns the age identity,
+account setup, authorized keys, and systemd linger. Linger keeps Syntax's user
+services available without an interactive login. The Syntax Bash profile
+provides `do-updates` as an alias for `~/infra/update.sh`.
 
 ## Development environment
 

@@ -11,6 +11,15 @@ case "$tool" in
             exec "$FIXTURE_GREP" "$@"
         fi
         ;;
+    nix)
+        printf '%s %s\n' "$tool" "$*" >> "${FIXTURE_LOG:?}"
+        case "$1" in
+            eval) printf '%s\n' '-7 days' ;;
+            build) printf '%s\n' "${FIXTURE_ACTIVATION:?}" ;;
+            *) exit 2 ;;
+        esac
+        ;;
+    activate) printf 'activate %s\n' "${HOME_MANAGER_BACKUP_EXT:?}" >> "${FIXTURE_LOG:?}" ;;
     *)
         printf '%s %s\n' "$tool" "$*" >> "${FIXTURE_LOG:?}"
         if [[ ${FAIL_APPLY_TOOL:-} == "$tool" ]]; then exit 17; fi

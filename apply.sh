@@ -12,9 +12,9 @@ else
 fi
 
 case "$action" in
-    build|boot|switch|test) ;;
+    build|boot|switch|test|expire) ;;
     *)
-        echo "usage: $0 [build|boot|switch|test]" >&2
+        echo "usage: $0 [build|boot|switch|test|expire]" >&2
         exit 2
         ;;
 esac
@@ -24,15 +24,38 @@ export NIX_CONFIG="${NIX_CONFIG:-}"$'\nexperimental-features = nix-command flake
 cd "$repo_dir"
 
 if [[ $host_name == pang14 && $home_name != wsl ]]; then
+    if [[ $action == expire ]]; then
+        echo "expire is only available for standalone Home Manager configurations" >&2
+        exit 2
+    fi
+
     # Passing NIX_CONFIG explicitly makes the script work during bootstrap as
     # well as after this configuration has enabled flakes globally.
     exec sudo env NIX_CONFIG="$NIX_CONFIG" \
         nixos-rebuild "$action" --flake "$repo_dir#pang14"
 fi
 
+export PATH="${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/profile/bin:$HOME/.nix-profile/bin:$PATH"
+flake="path:$repo_dir#$home_name"
+
 case "$action" in
-    build|switch)
-        exec home-manager "$action" --flake "path:$repo_dir#$home_name"
+    switch)
+        if command -v home-manager >/dev/null 2>&1; then
+            exec home-manager switch --flake "$flake"
+        fi
+
+        activation_package=$(nix build --no-link --print-out-paths \
+            "path:$repo_dir#homeConfigurations.$home_name.activationPackage")
+        export HOME_MANAGER_BACKUP_EXT=pre-home-manager
+        exec "$activation_package/activate"
+        ;;
+    build)
+        exec home-manager build --flake "$flake"
+        ;;
+    expire)
+        timestamp=$(nix eval --raw \
+            "path:$repo_dir#homeConfigurations.$home_name.config.services.home-manager.autoExpire.timestamp")
+        exec home-manager expire-generations "$timestamp"
         ;;
     boot|test)
         echo "$action is only available for the pang14 NixOS configuration" >&2

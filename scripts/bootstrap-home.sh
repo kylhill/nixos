@@ -141,15 +141,7 @@ activation_env=(
     "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$UID/bus}"
 )
 
-if ! command -v home-manager >/dev/null 2>&1; then
-    activation_env+=("HOME_MANAGER_BACKUP_EXT=pre-home-manager")
-fi
-
-activation_package=$(sudo -u "$BOOTSTRAP_USER" env HOME="$HOME" NIX_CONFIG="$NIX_CONFIG" \
-    nix build --no-link --print-out-paths \
-    "path:$REPO_DIR#homeConfigurations.${HM_CONFIG}.activationPackage")
-
-sudo -u "$BOOTSTRAP_USER" env NIX_CONFIG="$NIX_CONFIG" "${activation_env[@]}" "$activation_package/activate"
+sudo -u "$BOOTSTRAP_USER" env NIX_CONFIG="$NIX_CONFIG" "${activation_env[@]}" ./apply.sh switch
 
 if [[ -e $HOME/.ssh/id_ed25519 ]]; then
     log "A private key from an earlier WSL bootstrap remains at ~/.ssh/id_ed25519. Verify the Windows agent key, then remove this legacy file."
