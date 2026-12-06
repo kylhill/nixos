@@ -19,7 +19,10 @@ case "$tool" in
             *) exit 2 ;;
         esac
         ;;
-    activate) printf 'activate %s\n' "${HOME_MANAGER_BACKUP_EXT:?}" >> "${FIXTURE_LOG:?}" ;;
+    activate)
+        [[ -z ${HOME_MANAGER_BACKUP_EXT:-} ]]
+        printf 'activate\n' >> "${FIXTURE_LOG:?}"
+        ;;
     *)
         printf '%s %s\n' "$tool" "$*" >> "${FIXTURE_LOG:?}"
         if [[ ${FAIL_APPLY_TOOL:-} == "$tool" ]]; then exit 17; fi

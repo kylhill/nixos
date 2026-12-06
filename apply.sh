@@ -46,7 +46,6 @@ case "$action" in
 
         activation_package=$(nix build --no-link --print-out-paths \
             "path:$repo_dir#homeConfigurations.$home_name.activationPackage")
-        export HOME_MANAGER_BACKUP_EXT=pre-home-manager
         exec "$activation_package/activate"
         ;;
     build)

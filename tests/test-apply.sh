@@ -99,7 +99,7 @@ run_case oci switch 0
 rm "$HOME/.nix-profile/bin/home-manager"
 
 run_case oci switch 0
-[[ $calls == "nix build --no-link --print-out-paths path:$fixture_dir/repo#homeConfigurations.oci.activationPackage"$'\n'"activate pre-home-manager" ]]
+[[ $calls == "nix build --no-link --print-out-paths path:$fixture_dir/repo#homeConfigurations.oci.activationPackage"$'\n'"activate" ]]
 
 export FAIL_APPLY_TOOL=sudo
 run_case pang14 switch 17

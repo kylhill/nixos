@@ -127,25 +127,17 @@ the shared Ubuntu headless profile. Home Manager also generates `htoprc`.
 Ansible provides htop on the servers, and you can install it on WSL when needed.
 Syntax's tmux CPU plugin uses `iostat` from Ubuntu's `sysstat`.
 
-Before the first standalone activation, run the host's Ansible user role. For a
-Home Manager host it preserves the legacy dotfiles checkout for rollback but
-removes only home paths that are still symlinks into that checkout. Build and
-activate the selected generation as the user immediately afterward:
-
-```bash
-cd ~/nixos
-nix build .#homeConfigurations.syntax.activationPackage
-HOME_MANAGER_BACKUP_EXT=pre-home-manager ./result/activate
-```
-
-The backup extension is intended only for this one-time migration. After the
-first activation, Home Manager owns those paths and installs the `home-manager`
-command. Apply subsequent configuration updates explicitly from the repository:
+Ansible provisions and activates the standalone homes on Syntax, Gateway, and
+OCI. To apply a standalone configuration from the repository as its user:
 
 ```bash
 cd ~/nixos
 ./apply.sh switch
 ```
+
+The script builds the activation package directly when Home Manager is absent.
+Home Manager stops if an existing file conflicts with a managed path. Move any
+such file aside before retrying activation.
 
 ### WSL bootstrap
 
