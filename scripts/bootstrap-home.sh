@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 REPO="${NIXOS_REPO:-https://git.tacomafia.net/kylhill/nixos.git}"
-REPO_DIR="${NIXOS_DIR:-$HOME/nixos}"
+REPO_DIR="$HOME/nixos"
 HM_CONFIG=wsl
 EXPECTED_USER=kyleh
 EXPECTED_HOME=/home/kyleh
@@ -112,12 +112,23 @@ export NIX_CONFIG="${NIX_CONFIG:-}"$'\nextra-experimental-features = nix-command
 if [[ -d "$REPO_DIR/.git" ]]; then
     log "NixOS repository already exists at $REPO_DIR"
 elif [[ -e $REPO_DIR ]]; then
-    die "$REPO_DIR already exists but is not a Git repository; move it or choose NIXOS_DIR."
+    die "$REPO_DIR already exists but is not a Git repository; move it before continuing."
 else
     log "Cloning $REPO"
 
     mkdir -p "$(dirname "$REPO_DIR")"
-    git clone "$REPO" "$REPO_DIR"
+    env -u SSH_AUTH_SOCK GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false GCM_INTERACTIVE=never \
+        git -c credential.interactive=false clone "$REPO" "$REPO_DIR"
+    git -C "$REPO_DIR" remote set-url --push origin ssh://git@git.tacomafia.net:2222/kylhill/nixos.git
+fi
+
+if [[ ! -d "$HOME/dotfiles/.git" ]]; then
+    [[ ! -e "$HOME/dotfiles" ]] || die "$HOME/dotfiles exists but is not a Git checkout."
+    log "Cloning dotfiles over HTTPS"
+    env -u SSH_AUTH_SOCK GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false GCM_INTERACTIVE=never \
+        git -c credential.interactive=false clone https://git.tacomafia.net/kylhill/dotfiles.git "$HOME/dotfiles" ||
+        die "Set up the existing scoped HTTPS credential in WSL or place an authorized checkout at $HOME/dotfiles, then rerun bootstrap."
+    git -C "$HOME/dotfiles" remote set-url --push origin ssh://git@git.tacomafia.net:2222/kylhill/dotfiles.git
 fi
 
 # ---------------------------------------------------------------------------
@@ -129,7 +140,7 @@ log "Activating Home Manager configuration: $HM_CONFIG"
 cd "$REPO_DIR"
 
 configured_home=$(sudo -u "$BOOTSTRAP_USER" env HOME="$HOME" NIX_CONFIG="$NIX_CONFIG" \
-    nix eval --raw \
+    nix eval --no-update-lock-file --raw \
     "path:$REPO_DIR#homeConfigurations.${HM_CONFIG}.config.home.homeDirectory") ||
     die "Repository does not expose a usable homeConfigurations.$HM_CONFIG target."
 [[ $configured_home == "$EXPECTED_HOME" ]] ||
@@ -153,6 +164,4 @@ echo
 echo "Configuration: $REPO_DIR#$HM_CONFIG"
 echo
 echo "Future updates:"
-echo "    cd $REPO_DIR"
-echo "    git pull"
-echo "    ./apply.sh switch"
+echo '    Run windows/update.ps1 from the WSL checkout in elevated PowerShell.'

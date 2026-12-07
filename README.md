@@ -138,26 +138,88 @@ The script builds the activation package directly when Home Manager is absent.
 Home Manager stops if an existing file conflicts with a managed path. Move any
 such file aside before retrying activation.
 
-### WSL bootstrap
+### Windows and WSL maintenance
 
-To update all upgradeable installed WinGet packages, the WSL runtime, and Ubuntu
-packages later, run this from an elevated PowerShell prompt:
+The WSL user's `~/nixos` and `~/dotfiles` checkouts own both configurations.
+Home Manager reads `~/nixos`. Native Windows SSH uses the portable
+`~/dotfiles/ssh/config` and the Windows drop-in and administrator public key
+in `~/nixos/windows`. Windows accesses those files through WSL filesystem
+interop. Git runs inside WSL.
 
-```powershell
-.\windows\update.ps1
-```
-
-The update runs without prompts and reports failures from each step. It upgrades
-Ubuntu packages with `apt-get full-upgrade`; it does not change the Ubuntu release
-or activate a new Home Manager generation. Use `-Distro NAME` if the installed
-Ubuntu distribution has a different WSL name.
-
-From an elevated PowerShell prompt in a checkout of this repository, run:
+Run routine maintenance from an elevated PowerShell prompt as the Windows
+user who owns the OpenSSH configuration:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\windows\bootstrap.ps1
+Set-Location (wsl.exe --distribution Ubuntu --user kyleh --cd '~' --exec wslpath -aw ./nixos)
+./windows/update.ps1
 ```
+
+Replace `Ubuntu` in the path lookup and pass `-Distro NAME` to the updater
+if your Ubuntu distribution has a different name. The WSL Home Manager
+profile targets the `kyleh` user.
+
+The updater runs WinGet upgrades, the WSL runtime update, and Ubuntu
+`apt-get full-upgrade`. It independently fetches both repositories over HTTPS
+and fast-forwards their checked-out tracking branches. If either checkout
+fails, it skips both configuration steps and reports the failures together.
+After both checkouts succeed, `./apply.sh switch` runs as the Linux user and
+the refreshed Windows provisioner validates and installs the native SSH
+configuration. Failure in one configuration step leaves the other eligible
+to run. Routine maintenance uses committed flake inputs without rerunning
+bootstrap or loading SSH keys.
+
+#### Checkout and HTTPS prerequisites
+
+Verify both HTTPS remotes as the normal user in the selected WSL distribution.
+This uses WSL's configured credential helper with prompts disabled:
+
+```bash
+for repo in nixos dotfiles; do
+    env -u SSH_AUTH_SOCK GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false GCM_INTERACTIVE=never \
+        git -c credential.interactive=false ls-remote "https://git.tacomafia.net/kylhill/$repo.git" HEAD || break
+done
+```
+
+The private dotfiles repository requires a read credential in a helper
+accessible from WSL. Reuse the existing scoped Forgejo HTTPS credential if it
+covers the repository. Ansible's credentials on managed servers are separate.
+
+For an existing installation, inspect the WSL and old Windows checkouts for
+local changes before moving to the canonical layout. Keep old checkouts
+until their branches and uncommitted work are accounted for. If a WSL
+checkout fetches over SSH, set its existing SSH push URL separately and
+switch its fetch URL to HTTPS. For the usual dotfiles origin:
+
+```bash
+git -C ~/dotfiles remote set-url --push origin ssh://git@git.tacomafia.net:2222/kylhill/dotfiles.git
+git -C ~/dotfiles remote set-url origin https://git.tacomafia.net/kylhill/dotfiles.git
+```
+
+Clone any missing checkout over HTTPS inside WSL after verifying the helper.
+Use the same fetch and push arrangement for NixOS. Run `git pull --ff-only`
+once from the clean WSL NixOS checkout to get the unified updater. The updater
+stops on dirty, ahead, or divergent checkouts so local work can be reconciled
+first. After a failed run, fix the reported step and rerun the updater. To
+retry just Windows SSH after both repositories are current, run
+`./windows/provision-ssh-config.ps1` from the canonical checkout.
+
+### Fresh Windows and WSL bootstrap
+
+On a fresh installation, use a temporary copy of this repository on the
+Windows filesystem until WSL is available. Run bootstrap from elevated PowerShell:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+./windows/bootstrap.ps1
+```
+
+If bootstrap just installed WSL, restart if prompted and launch Ubuntu to
+create `kyleh`. Make the scoped HTTPS credential available to WSL Git or
+place an authorized HTTPS-tracking checkout in `~/dotfiles` before rerunning
+bootstrap. Bootstrap installs Linux prerequisites, populates missing canonical
+checkouts, activates Home Manager, and refreshes Windows SSH from those
+checkouts. Keep the temporary copy until bootstrap finishes.
 
 When `-Profile` is omitted, the script prompts for `Home` or `Work`. For an
 unattended or repeatable invocation, select it explicitly:
@@ -181,7 +243,7 @@ different profile later does not uninstall packages installed by an earlier
 profile.
 
 `-Verify` tests all three applied manifests after Windows configuration and before
-WSL setup. `-WindowsOnly` skips WSL setup. For verification without applying
+WSL setup. `-WindowsOnly` skips WSL setup and the Windows SSH config refresh from WSL. For verification without applying
 configuration, enabling WinGet configuration, provisioning SSH, or running WSL,
 use `windows/verify.ps1`. Its `-Scope` selects `Configuration`, `Packages`, or
 `All` (the default). Package verification requires `-Profile Home` or `Work`;
@@ -242,13 +304,11 @@ a current supported mechanism is verified for this baseline. Some Edge for
 Business policies only affect applicable work profiles. Application selection
 and installation exceptions belong in the package manifests.
 
-Windows bootstrap copies `ssh/config` from a sibling `dotfiles` checkout to
-`%USERPROFILE%\.ssh\config` and saves the previous config once as
-`config.pre-bootstrap.bak`. Pass `-DotfilesConfig` to `windows/bootstrap.ps1`
-or `windows/provision-ssh-config.ps1` to use a copy of the file from an
-authorized checkout. The dotfiles repository requires authentication. Place
-the file locally before bootstrap so provisioning can run without Git or an
-agent. Rerun the config provisioner after updating the portable file.
+Windows SSH provisioning stages the portable config, the Windows drop-in,
+and the administrator public-key selector. Native `ssh.exe -G` checks the
+candidate with user drop-ins in their normal order. If a replacement fails,
+the provisioner restores earlier replacements. User-managed drop-ins and
+known-hosts files stay in place.
 
 Bootstrap prompts for an optional SOPS age key without echo. It uses a
 restricted temporary directory to load the existing private key into the
@@ -297,7 +357,8 @@ evaluation does not start the agent or establish runtime behavior.
 Syntax and pang14 provision it declaratively at `~/.ssh/id_ed25519` (mode `0600`)
 and `~/.ssh/id_ed25519.pub` (mode `0644`). Windows bootstrap loads the key into
 the Windows OpenSSH agent; WSL uses that agent through a socket bridge. OCI and
-gateway do not provision either file. Trusted-host forwarding remains unchanged.
+Gateway use a public-key selector for authentication with an available agent.
+Automatic forwarding is enabled only from workstations to Syntax.
 
 `secrets/syntax.yaml` contains the encrypted Ubiquiti key pair and has only the
 operator age recipient. Syntax alone provisions `~/.ssh/ubnt-20220508` (mode
@@ -523,11 +584,12 @@ configuration, cache and local store are isolated for native-check compatibility
 and removed at exit; ordinary validation continues to reuse configured caches.
 Windows fixtures own launcher checks (missing PowerShell, arguments, startup
 isolation, exit status and cleanup), then use `pwsh -NoLogo -NoProfile`, parse every Windows
-script, and mock WinGet/WSL for verification/update behavior. They neither need
-administrator privileges nor change Windows state. The shell wrapper also
-isolates PowerShell startup cache/config/data in a temporary directory. Other
-provisioning paths receive parser coverage; real DSC, credentials and WSL
-behavior remain Windows operator checks. Run a suite directly during iteration:
+script, and mock WinGet/WSL for verification, bootstrap, and update ordering.
+They exercise staged SSH installation and rollback using OpenSSH in a temporary
+profile, and Git fast-forward behavior using a disposable upstream. The
+PowerShell cache, config, and data are isolated. Native Windows OpenSSH,
+credentials, DSC and WSL behavior remain workstation checks.
+Run a suite directly during iteration:
 
 ```bash
 bash tests/test-runner.sh

@@ -4,7 +4,9 @@ param(
     [ValidateSet('Home', 'Work')]
     [string]$Profile,
 
-    [string]$DotfilesConfig,
+    [string]$Distro = 'Ubuntu',
+
+    [string]$LinuxUser = 'kyleh',
 
     [switch]$Verify,
 
@@ -14,7 +16,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $wslBootstrap = Join-Path $PSScriptRoot 'bootstrap-wsl.ps1'
 $sshProvision = Join-Path $PSScriptRoot 'provision-ssh-agent.ps1'
-$sshConfigProvision = Join-Path $PSScriptRoot 'provision-ssh-config.ps1'
 $verifyScript = Join-Path $PSScriptRoot 'verify.ps1'
 
 if (-not $PSBoundParameters.ContainsKey('Profile')) {
@@ -71,11 +72,6 @@ foreach ($configuration in $configurationFiles) {
 
 if ($Verify) { & $verifyScript -Profile $Profile }
 
-if ($DotfilesConfig) {
-    & $sshConfigProvision -DotfilesConfig $DotfilesConfig
-} else {
-    & $sshConfigProvision
-}
 & $sshProvision
 
 if ($WindowsOnly) {
@@ -83,10 +79,17 @@ if ($WindowsOnly) {
     exit 0
 }
 
-& $wslBootstrap
+& $wslBootstrap -Distro $Distro -LinuxUser $LinuxUser
 if ($LASTEXITCODE -eq 10) { exit 0 }
 if ($LASTEXITCODE -ne 0) {
     throw "WSL bootstrap failed with exit code $LASTEXITCODE"
 }
+
+$wslHome = @('--distribution', $Distro, '--user', $LinuxUser, '--cd', '~', '--exec')
+$provisioner = @(& wsl.exe @wslHome wslpath -aw ./nixos/windows/provision-ssh-config.ps1)
+if ($LASTEXITCODE -ne 0 -or $provisioner.Count -ne 1 -or -not $provisioner[0]) {
+    throw 'Could not resolve the WSL SSH provisioner path.'
+}
+& ($provisioner[0].ToString().Trim()) -Distro $Distro -LinuxUser $LinuxUser
 
 Write-Host 'Windows and WSL bootstrap complete. No reboot was performed automatically.'

@@ -173,6 +173,8 @@
                 else
                   checkSource [
                     "windows"
+                    "scripts/update-wsl-repo.sh"
+                    "tests/fixtures/windows-ssh-config"
                     "tests/test-windows.ps1"
                     "tests/test-windows.sh"
                     "tests/run-windows.sh"
@@ -186,6 +188,9 @@
                       pkgs.bash
                       pkgs.coreutils
                       pkgs.powershell
+                      pkgs.git
+                      pkgs.openssh
+                      pkgs.gnused
                     ]
                   else
                     [

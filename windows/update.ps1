@@ -1,11 +1,18 @@
 #Requires -RunAsAdministrator
 
 param(
-    [string]$Distro = 'Ubuntu'
+    [string]$Distro = 'Ubuntu',
+    [string]$LinuxUser = 'kyleh'
 )
 
 $ErrorActionPreference = 'Stop'
 $failures = @()
+
+function Invoke-NativeUpdate {
+    param([string]$Command, [string[]]$Arguments)
+    & $Command @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Command failed with exit code $LASTEXITCODE." }
+}
 
 function Invoke-UpdateStep {
     param(
@@ -16,9 +23,6 @@ function Invoke-UpdateStep {
     Write-Host "Updating $Name..."
     try {
         & $Action
-        if ($LASTEXITCODE -ne 0) {
-            throw "$Name update failed with exit code $LASTEXITCODE."
-        }
     } catch {
         Write-Error $_ -ErrorAction Continue
         $script:failures += $Name
@@ -42,20 +46,42 @@ if ($installedDistros -notcontains $Distro) {
 }
 
 Invoke-UpdateStep 'WinGet packages' {
-    & winget.exe upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+    Invoke-NativeUpdate winget.exe @('upgrade', '--all', '--silent', '--accept-package-agreements',
+        '--accept-source-agreements', '--disable-interactivity')
 }
 
 Invoke-UpdateStep 'WSL runtime' {
-    & wsl.exe --update
+    Invoke-NativeUpdate wsl.exe @('--update')
 }
 
 Invoke-UpdateStep "$Distro packages" {
-    & wsl.exe --distribution $Distro --user root --exec /bin/sh -c `
-        'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade'
+    Invoke-NativeUpdate wsl.exe @('--distribution', $Distro, '--user', 'root', '--exec', '/bin/sh', '-c',
+        'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade')
+}
+
+$wslHome = @('--distribution', $Distro, '--user', $LinuxUser, '--cd', '~', '--exec')
+foreach ($repo in 'nixos', 'dotfiles') {
+    Invoke-UpdateStep "$repo checkout" {
+        Invoke-NativeUpdate wsl.exe ($wslHome + @('env', '-u', 'SSH_AUTH_SOCK',
+            'bash', './nixos/scripts/update-wsl-repo.sh', $repo))
+    }
+}
+
+if ($failures -contains 'nixos checkout' -or $failures -contains 'dotfiles checkout') {
+    Write-Warning 'Skipping Home Manager and Windows SSH configuration because a required checkout failed.'
+} else {
+    Invoke-UpdateStep 'WSL Home Manager' {
+        Invoke-NativeUpdate wsl.exe ($wslHome + @('env', '-u', 'SSH_AUTH_SOCK', './nixos/apply.sh', 'switch'))
+    }
+    Invoke-UpdateStep 'Windows SSH configuration' {
+        $provisioner = @(Invoke-NativeUpdate wsl.exe ($wslHome + @('wslpath', '-aw', './nixos/windows/provision-ssh-config.ps1')))
+        if ($provisioner.Count -ne 1 -or -not $provisioner[0]) { throw 'Could not resolve the WSL SSH provisioner path.' }
+        & ($provisioner[0].ToString().Trim()) -Distro $Distro -LinuxUser $LinuxUser
+    }
 }
 
 if ($failures.Count -gt 0) {
     throw "Updates failed: $($failures -join ', ')."
 }
 
-Write-Host "WinGet, WSL runtime, and $Distro package updates complete. Restart Windows or WSL if an update requests it."
+Write-Host "Windows and $Distro maintenance complete. Restart Windows or WSL if an update requests it."

@@ -50,11 +50,14 @@ run_case syntax switch 0
 run_case gateway build 0
 [[ $calls == "home-manager build --flake path:$fixture_dir/repo#gateway" ]]
 
+unset SSH_AUTH_SOCK XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
+export FIXTURE_CHECK_WSL_ENV=true
 run_case windows-host switch 0 Ubuntu
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#wsl" ]]
+unset FIXTURE_CHECK_WSL_ENV
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#wsl" ]]
 
 run_case pang14 switch 0 Ubuntu
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#wsl" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#wsl" ]]
 
 run_case pang14 build 0 Ubuntu
 [[ $calls == "home-manager build --flake path:$fixture_dir/repo#wsl" ]]
@@ -74,7 +77,7 @@ grep -q 'boot is only available for the pang14 NixOS configuration' "$fixture_di
 run_case syntax DEFAULT 0
 [[ $calls == "home-manager switch --flake path:$fixture_dir/repo#syntax" ]]
 run_case pang14 switch 0 '' true
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#wsl" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#wsl" ]]
 run_case pang14 boot 2 '' true
 [[ -z $calls ]]
 run_case syntax invalid 2
@@ -100,6 +103,9 @@ rm "$HOME/.nix-profile/bin/home-manager"
 
 run_case oci switch 0
 [[ $calls == "nix build --no-link --print-out-paths path:$fixture_dir/repo#homeConfigurations.oci.activationPackage"$'\n'"activate" ]]
+
+run_case windows-host switch 0 Ubuntu
+[[ $calls == "nix build --no-link --print-out-paths --no-update-lock-file path:$fixture_dir/repo#homeConfigurations.wsl.activationPackage"$'\n'"activate" ]]
 
 export FAIL_APPLY_TOOL=sudo
 run_case pang14 switch 17

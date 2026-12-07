@@ -24,6 +24,10 @@ case "$tool" in
         printf 'activate\n' >> "${FIXTURE_LOG:?}"
         ;;
     *)
+        if [[ ${FIXTURE_CHECK_WSL_ENV:-false} == true ]]; then
+            [[ ! -v SSH_AUTH_SOCK && $XDG_RUNTIME_DIR == "/run/user/$UID" ]]
+            [[ $DBUS_SESSION_BUS_ADDRESS == "unix:path=$XDG_RUNTIME_DIR/bus" ]]
+        fi
         printf '%s %s\n' "$tool" "$*" >> "${FIXTURE_LOG:?}"
         if [[ ${FAIL_APPLY_TOOL:-} == "$tool" ]]; then exit 17; fi
         ;;

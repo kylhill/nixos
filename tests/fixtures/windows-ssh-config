@@ -1,0 +1,36 @@
+Include ~/.ssh/config.d/*.conf
+
+Host syntax
+    HostName syntax.tacomafia.net
+
+Host gateway
+    HostName gateway.l.tacomafia.net
+
+Host oci
+    HostName oci.vpn.tacomafia.net
+
+Host htpc2 wap2
+    HostName %h.l.tacomafia.net
+
+Host htpc2
+    User root
+
+Host wap2
+    IdentityFile ~/.ssh/ubnt-20220508
+    IdentitiesOnly yes
+    HostKeyAlgorithms +ssh-rsa
+    PubkeyAcceptedAlgorithms +ssh-rsa
+
+Host git.tacomafia.net
+    Port 2222
+
+Host git.tacomafia.net github.com
+    User git
+
+Host * !github.com
+    StrictHostKeyChecking accept-new
+
+Host *
+    ForwardAgent no
+    HashKnownHosts yes
+    User kyleh

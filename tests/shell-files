@@ -2,6 +2,7 @@ apply.sh
 test.sh
 update.sh
 scripts/bootstrap-home.sh
+scripts/update-wsl-repo.sh
 tests/test-apply.sh
 tests/test-runner.sh
 tests/test-eval.sh

@@ -4,9 +4,13 @@ set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 action="${1:-switch}"
 host_name=$(hostname --short)
+lock_args=()
 
 if [[ -n ${WSL_DISTRO_NAME:-} ]] || grep -qi microsoft /proc/sys/kernel/osrelease; then
     home_name=wsl
+    lock_args=(--no-update-lock-file)
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
+    export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 else
     home_name=$host_name
 fi
@@ -41,10 +45,10 @@ flake="path:$repo_dir#$home_name"
 case "$action" in
     switch)
         if command -v home-manager >/dev/null 2>&1; then
-            exec home-manager switch --flake "$flake"
+            exec home-manager switch "${lock_args[@]}" --flake "$flake"
         fi
 
-        activation_package=$(nix build --no-link --print-out-paths \
+        activation_package=$(nix build --no-link --print-out-paths "${lock_args[@]}" \
             "path:$repo_dir#homeConfigurations.$home_name.activationPackage")
         exec "$activation_package/activate"
         ;;
