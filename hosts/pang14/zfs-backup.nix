@@ -32,10 +32,6 @@
     enable = true;
     interval = "*-*-* *:15:00";
     sshKey = config.sops.secrets.syncoid-pang14-to-syntax.path;
-    commonArgs = [
-      "--no-sync-snap"
-      "--create-bookmark"
-    ];
 
     commands."rpool/home" = {
       target = "syncoid@syntax.l.tacomafia.net:srv/backup/device/pang14/home";
