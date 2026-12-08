@@ -18,6 +18,7 @@ let
 in
 {
   _module.args.sshLocalIdentity = true;
+  _module.args.sshWorkstation = true;
 
   imports = [
     inputs.sops-nix.homeManagerModules.sops

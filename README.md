@@ -333,6 +333,12 @@ Moving tools from Ansible's latest-release installers to Nix also moves their
 updates to the inputs locked by this flake. `pang14` continues to activate Home
 Manager through NixOS.
 
+Gateway and OCI retain the `SSH_AUTH_SOCK` supplied by SSH when a client
+forwards an agent. Syntax forwards its selected agent to the trusted hosts in
+the shared SSH configuration, including Gateway and OCI. Authentication still
+requires an identity accepted by the destination; no agent is started or socket
+selected on Gateway or OCI.
+
 ### Syntax SSH agent selection in persistent tmux
 
 Interactive Bash logins that open tmux attach to session `0` and set
