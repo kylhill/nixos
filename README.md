@@ -871,9 +871,25 @@ On `pang14`, Sanoid checks `rpool/home` for due snapshots hourly at `:00`;
 Syncoid replicates them to Syntax at `:15`. Both timers are persistent, so a
 missed schedule triggers a catch-up run when the timer becomes active again.
 Syncoid requires a successful Sanoid one-shot run before replication, including
-during catch-up, because it uses `--no-sync-snap`. Snapshot retention is unchanged.
+during catch-up. Syncoid uses its native rolling sync snapshots; Sanoid retention
+is unchanged. The previous transport snapshot is retired after a successful
+receive, so no new replication bookmarks accumulate. Syntax delegates only the
+additional `destroy` permission needed to retire received sync snapshots within
+`srv/backup/device/pang14`. `--no-rollback` prevents forced rollback of intervening
+external recovery snapshots. Its passive mount/device protections remain in place.
 Catch-up can add startup I/O and still requires the remote host to be reachable;
 a failed replication waits for the next scheduled run.
+
+Apply Syntax's receive-permission change before activating this Pang14 change.
+Keep existing source bookmarks until two successful incremental receives verify
+matching `syncoid_pang14_*` snapshot GUIDs on both hosts and retirement of the
+preceding sync snapshot, with no destroy warnings. Then inventory bookmarks
+with `zfs list -Hp -t bookmark -d 1 -o name,guid rpool/home` and review the exact
+old Syncoid-owned `autosnap_*` names for a separately approved one-time deletion.
+Preserve unrelated and external backup bookmarks. Do not add a cleanup service
+or timer. The detailed cross-host validation procedure is in infra's
+`docs/zfs.md`; no full build, activation or bookmark deletion is part of source
+validation.
 
 ### Updating pinned inputs
 
