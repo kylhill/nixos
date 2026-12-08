@@ -10,8 +10,8 @@
 let
   hosts = networkHosts;
   adminPublicKey = (import ../../../lib/inventory.nix).user.sshPublicKey;
-  syntaxHosts = "syntax ${hosts.syntax.fqdn} syntax.l.tacomafia.net 192.168.1.30";
-  forwardingHosts = "${syntaxHosts} gateway ${hosts.gateway.fqdn} gateway.tacomafia.net 192.168.1.1 oci ${hosts.oci.fqdn} oci.tacomafia.net 192.168.6.6";
+  sshfpHosts = "syntax ${hosts.syntax.fqdn} syntax.l.tacomafia.net gateway ${hosts.gateway.fqdn} gateway.tacomafia.net oci ${hosts.oci.fqdn} oci.tacomafia.net";
+  forwardingHosts = "${sshfpHosts} 192.168.1.30 192.168.1.1 192.168.6.6";
   managedHosts = "${forwardingHosts} unifi-vm.l.tacomafia.net";
   rootHosts = "htpc htpc.l.tacomafia.net htpc? htpc?.l.tacomafia.net kvm kvm.l.tacomafia.net";
   identityFile = if sshLocalIdentity then "~/.ssh/id_ed25519" else "~/.ssh/id_ed25519-admin.pub";
@@ -37,6 +37,11 @@ in
       workstation-forwarding = lib.hm.dag.entryBefore [ "managed" ] {
         header = "Host ${forwardingHosts}";
         ForwardAgent = sshWorkstation;
+      };
+
+      sshfp = {
+        header = "Host ${sshfpHosts}";
+        VerifyHostKeyDNS = "ask";
       };
 
       managed = {

@@ -36,7 +36,10 @@
     commands."rpool/home" = {
       target = "syncoid@syntax.l.tacomafia.net:srv/backup/device/pang14/home";
       recvOptions = "u";
-      extraArgs = [ "--no-rollback" ];
+      extraArgs = [
+        "--no-rollback"
+        "--sshoption=VerifyHostKeyDNS=ask"
+      ];
       service = {
         requires = [ "sanoid.service" ];
         after = [ "sanoid.service" ];
