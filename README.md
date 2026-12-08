@@ -489,31 +489,39 @@ Ubuntu baseline is 26.04 LTS, with `nix-bin` and `nix-setup-systemd` installed.
 Enable `nix-command` and `flakes` on the host for direct flake commands;
 the test runner enables them for its own invocations.
 
-### Codex remote control
+### Codex services
 
-The AI profile enables the Home Manager user service `codex-remote-control`
-on Syntax and Pang14. It runs the packaged Codex in the foreground with
-`remote-control --no-daemon`, so systemd supervises the process and restarts
-it on failure. It uses the same `CODEX_HOME` as interactive Codex and includes
+The AI profile owns `~/.local/bin/codex` and the `codex-app-server` user
+service on Syntax and Pang14. Both use the Nix-managed package. The shared server runs
+in the foreground with `app-server --listen unix:// --remote-control`, serving
+local terminal clients and remote control from the same process. The pinned
+Codex 0.172.0 supports this startup flag even though it is hidden from help.
+Systemd restarts it after exit; Home Manager restarts changed units when
+switching generations, so a Codex package upgrade also upgrades the running
+shared server. This interrupts active
+Codex turns; finish work before switching.
+
+On Syntax, apply with `./apply.sh switch` (the argument has no leading `--`).
+Pang14 uses the same command through its NixOS integration. After switching:
+
+```bash
+systemctl --user status codex-app-server
+journalctl --user -u codex-app-server -n 50
+codex app-server daemon version
+```
+
+Manage the shared server with `systemctl --user restart codex-app-server`; do not use
+daemon bootstrap or daemon update to create a second owner.
+
+The service uses the same `CODEX_HOME` as interactive Codex and includes
 the Home Manager profile and host tools on `PATH`. An explicit `UMask=0077`
 keeps temporary socket directories private even when the user manager inherits
 a group-writable umask; Codex rejects group-writable socket parents.
 
-After applying the Home Manager configuration, sign in with `codex login`
-if needed. Manage this instance through systemd rather than starting another
-instance with `codex remote-control start` or daemon bootstrap:
-
-```bash
-systemctl --user status codex-remote-control
-journalctl --user -u codex-remote-control -n 50
-systemctl --user restart codex-remote-control
-systemctl --user stop codex-remote-control
-```
-
-Stop any previously managed remote-control daemon before the first service
-start. Syntax's Ansible-managed linger keeps user services running without a
-login; Pang14 starts the service with its user manager. Authentication,
-pairing, and connectivity remain runtime state, not Nix configuration.
+Sign in with `codex login` if needed. Use `codex remote-control pair` when a
+manual pairing code is needed. Syntax's Ansible-managed linger keeps the service
+running without a login; Pang14 starts the service with its user manager.
+Authentication, pairing, and connectivity remain runtime state, not Nix configuration.
 
 Background services do not inherit a terminal's direnv environment. Projects
 with development-shell-only MCP tools must load that environment explicitly

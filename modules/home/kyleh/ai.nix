@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   unstablePkgs,
   ...
@@ -26,9 +27,8 @@ let
       unstablePkgs.codex;
 in
 {
-  home.file.".config/codex/packages/standalone/current/codex" = {
+  home.file.".local/bin/codex" = {
     source = "${codexPackage}/bin/codex";
-    force = true;
   };
 
   programs.codex = {
@@ -36,19 +36,20 @@ in
     package = codexPackage;
   };
 
-  systemd.user.services.codex-remote-control = {
-    Unit.Description = "Codex remote control";
+  systemd.user.startServices = lib.mkDefault true;
+
+  systemd.user.services.codex-app-server = {
+    Unit.Description = "Codex shared app server with remote control";
     Service = {
       Type = "simple";
-      # Codex rejects group-writable temporary socket directories.
       UMask = "0077";
-      ExecStart = "${codexPackage}/bin/codex remote-control --no-daemon";
+      ExecStart = "${codexPackage}/bin/codex app-server --listen unix:// --remote-control";
       WorkingDirectory = config.home.homeDirectory;
       Environment = [
         "CODEX_HOME=${config.home.sessionVariables.CODEX_HOME}"
         "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin"
       ];
-      Restart = "on-failure";
+      Restart = "always";
       RestartSec = 10;
       TimeoutStopSec = 30;
     };
