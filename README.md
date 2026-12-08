@@ -332,24 +332,92 @@ Moving tools from Ansible's latest-release installers to Nix also moves their
 updates to the inputs locked by this flake. `pang14` continues to activate Home
 Manager through NixOS.
 
-### Syntax: local-only agent in persistent tmux
+### Syntax SSH agent selection in persistent tmux
 
-`homes/syntax.nix` enables Home Manager's native `ssh-agent.service` at the user
-`default.target`. Bash logins, tmux and environment.d select its socket at
-`$XDG_RUNTIME_DIR/ssh-agent.socket`, which takes precedence over incoming agent
-sockets in interactive shells. SSH can use the locally provisioned identity
-directly. Load it with `ssh-add ~/.ssh/id_ed25519` when an explicit forwarding
-session needs it.
+Interactive Bash logins that open tmux attach to session `0` and set
+`SSH_AUTH_SOCK` to `$XDG_RUNTIME_DIR/ssh-agent-interactive.sock`. A short-lived
+attachment wrapper checks the incoming SSH agent with a bounded query and
+atomically points the symlink at that socket. An empty agent is reachable and
+is selected. A missing, stale, or unresponsive agent selects
+`$XDG_RUNTIME_DIR/ssh-agent.socket`, the Home Manager user agent. Console
+logins that attach to tmux also select the local agent. Noninteractive and
+`TERM=dumb` Bash logins outside tmux use the local path.
 
-`homes/syntax.nix` owns automatic interactive login attachment and the stable
-socket's global/session hooks; `modules/home/kyleh/tmux.nix` stays portable.
-Syntax's Bash socket override runs before attachment in the same block. Existing
-panes retain the stable path across agent restarts; sessions with stale forwarding
-environments are corrected on attachment for new panes.
+The latest attachment to select an agent owns the symlink. When that client
+detaches or exits, the wrapper restores the local path. An older client can
+remain attached, and its exit cannot change a newer selection. New connections
+from existing applications that already use the stable path follow the new
+target. A connection already open to an agent keeps using that connection.
 
-Inspect the non-secret generated agent settings through the lightweight option
-scopes below. Verify key loading and socket behavior on the live host separately;
-evaluation does not start the agent or establish runtime behavior.
+After a network failure, cleanup can be delayed until SSH detects the loss
+and the wrapper or tmux client exits. If the wrapper is killed with SIGKILL
+or otherwise cannot run cleanup, the symlink can still point at the old
+forwarding socket, even after sshd removes it. The next managed attachment
+replaces it. The symlink itself has no failover mechanism. A direct
+`tmux attach` bypasses agent selection. Reconnect through a normal interactive
+login to select again, or point an individual command at the local socket
+while waiting for cleanup.
+
+The user systemd environment and the `do-updates` Ansible alias use the
+local socket. The provisioned `IdentityFile` and `IdentitiesOnly` settings
+still control which identities SSH offers. A forwarded personal key does
+not become an allowed identity for an administrator-only host. Automatic
+onward forwarding remains disabled on Syntax. For an explicit administrator
+forwarding session, use `ssh -A -S none <host>`. To use the local agent for
+that session, prefix the command with
+`SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"` and load the provisioned
+administrator identity into that agent if needed.
+
+#### Migrating an already-running tmux server
+
+Perform this once for a server started with the old configuration. Initialize
+the selector to the local socket before changing the server environment.
+Run the following in Bash before opening a login that uses the new wrapper.
+
+```bash
+(
+  set -euo pipefail
+  runtime=${XDG_RUNTIME_DIR:?}
+  scratch=$(mktemp -d "$runtime/.ssh-agent-migration.XXXXXXXX")
+  trap 'rm -rf -- "$scratch"' EXIT
+  ln -s -- "$runtime/ssh-agent.socket" "$scratch/selector"
+  mv -Tf -- "$scratch/selector" "$runtime/ssh-agent-interactive.sock"
+  tmux set-environment -g SSH_AUTH_SOCK "$runtime/ssh-agent-interactive.sock"
+  tmux set-environment -gu SSH_AGENT_PID
+  tmux set-hook -gu client-attached
+  tmux set-hook -gu after-new-session
+  tmux set-option -g update-environment 'DISPLAY KRB5CCNAME MSYSTEM SSH_ASKPASS SSH_CONNECTION WAYLAND_DISPLAY WINDOWID XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE'
+  tmux list-sessions -F '#{session_id}' | while IFS= read -r session; do
+    tmux set-environment -t "$session" -u SSH_AUTH_SOCK
+    tmux set-environment -t "$session" -u SSH_AGENT_PID
+  done
+)
+```
+
+In each existing shell that should follow interactive selection, run
+`export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent-interactive.sock"`.
+Already-running applications that inherited the old path need to be
+relaunched from the updated environment when convenient. Keep active
+workloads running if they still need the local agent.
+
+#### Checking the selected agent
+
+In a pane, inspect `printf '%s\n' "$SSH_AUTH_SOCK"`,
+`readlink "$XDG_RUNTIME_DIR/ssh-agent-interactive.sock"`, and `ssh-add -l`.
+The last command distinguishes an empty agent from a connection error.
+Verify automation separately with `systemctl --user show-environment |
+grep '^SSH_AUTH_SOCK='`. It should show the local socket.
+
+Run `bash tests/test-syntax-agent.sh` for the isolated lifecycle fixtures.
+For end-to-end checks, log in from Windows, WSL, and native Linux with
+`ssh -A -S none syntax`, then repeat with `ssh -a -S none syntax`. Compare
+the selected sockets and test from an already-open pane and from a new
+window and split. Use `ssh -S none` for onward authentication probes too.
+An existing multiplexed connection can retain its original authentication
+and forwarding context. With two overlapping logins, disconnect the
+older client first and check that the newer agent stays selected. Detach
+or drop the newer transport and check for local fallback after SSH detects
+the disconnect.
 
 ### SSH key provisioning
 

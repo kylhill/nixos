@@ -13,3 +13,5 @@ tests/fixtures/validation-tool
 scripts/ci/with-nix-cache.sh
 tests/test-ci-cache.sh
 scripts/check-releases.sh
+scripts/syntax-tmux-attach.sh
+tests/test-syntax-agent.sh

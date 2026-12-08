@@ -2,8 +2,20 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
+let
+  attach = pkgs.writeShellApplication {
+    name = "syntax-tmux-attach";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.util-linux
+      config.programs.tmux.package
+    ];
+    text = builtins.readFile ../scripts/syntax-tmux-attach.sh;
+  };
+in
 {
   _module.args.sshLocalIdentity = true;
 
@@ -20,25 +32,27 @@
   ];
 
   programs = {
-    bash.shellAliases.do-updates = ''"$HOME/infra/update.sh"'';
+    bash.shellAliases.do-updates = ''SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket" "$HOME/infra/update.sh"'';
 
     bash.profileExtra = lib.mkAfter ''
-      # Force use of local ssh-agent
-      export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
-      unset SSH_AGENT_PID
-
       if [[ $- == *i* ]] \
         && [[ -z "''${TMUX:-}" ]] \
         && [[ "''${TERM:-}" != dumb ]]; then
-        exec tmux new-session -A -s 0
+        exec ${lib.getExe attach}
       fi
+
+      if [[ $- == *i* && -n "''${TMUX:-}" ]]; then
+        export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent-interactive.sock"
+      else
+        export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+      fi
+      unset SSH_AGENT_PID
     '';
 
     tmux.extraConfig = lib.mkAfter ''
       set-environment -gu SSH_AGENT_PID
-      set-environment -g SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/ssh-agent.socket"
-      set-hook -g client-attached 'set-environment SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/ssh-agent.socket"; set-environment -u SSH_AGENT_PID'
-      set-hook -g after-new-session 'set-environment SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/ssh-agent.socket"; set-environment -u SSH_AGENT_PID'
+      set-environment -g SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/ssh-agent-interactive.sock"
+      set -g update-environment "DISPLAY KRB5CCNAME MSYSTEM SSH_ASKPASS SSH_CONNECTION WAYLAND_DISPLAY WINDOWID XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE"
     '';
   };
 
