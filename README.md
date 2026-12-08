@@ -319,9 +319,10 @@ Windows and WSL select the administrator identity by public key. WSL's
 Check `ssh-add -l` from PowerShell and WSL. Remove a legacy
 `~/.ssh/id_ed25519` on WSL after confirming the Windows agent contains the key.
 
-Windows, WSL and Pang14 forward automatically to Syntax. Managed hosts
-can authenticate using an available agent. Use `ssh -A -S none <host>` for
-an explicit forwarding session.
+Windows, WSL and Pang14 forward automatically only to Syntax, Gateway, and
+OCI, including their configured DNS names and IP addresses. Managed hosts can
+authenticate using an available agent. Use `ssh -A -S none <host>` for an
+explicit forwarding session.
 
 On WSL, `./apply.sh switch` always selects the generic `wsl` home rather than
 the Windows-derived hostname. Update locked inputs separately with
@@ -340,8 +341,8 @@ attachment wrapper checks the incoming SSH agent with a bounded query and
 atomically points the symlink at that socket. An empty agent is reachable and
 is selected. A missing, stale, or unresponsive agent selects
 `$XDG_RUNTIME_DIR/ssh-agent.socket`, the Home Manager user agent. Console
-logins that attach to tmux also select the local agent. Noninteractive and
-`TERM=dumb` Bash logins outside tmux use the local path.
+logins that attach to tmux also select the local agent. Noninteractive Bash
+logins use the local path.
 
 The latest attachment to select an agent owns the symlink. When that client
 detaches or exits, the wrapper restores the local path. An older client can
@@ -357,6 +358,13 @@ replaces it. The symlink itself has no failover mechanism. A direct
 `tmux attach` bypasses agent selection. Reconnect through a normal interactive
 login to select again, or point an individual command at the local socket
 while waiting for cleanup.
+
+Interactive Bash shells outside tmux, including VS Code Remote SSH terminals
+and `TERM=dumb` logins, keep an inherited agent if it answers. If the socket
+is missing or unresponsive, Bash tries the stable tmux socket and then the
+local agent. This check runs at startup and leaves tmux attachment ownership
+alone. In an open shell with a stale socket, reselect it from the checkout with
+`export SSH_AUTH_SOCK="$(bash ~/nixos/scripts/syntax-tmux-attach.sh --shell-socket)"`.
 
 The user systemd environment and the `do-updates` Ansible alias use the
 local socket. The provisioned `IdentityFile` and `IdentitiesOnly` settings
@@ -426,7 +434,8 @@ Syntax and pang14 provision it declaratively at `~/.ssh/id_ed25519` (mode `0600`
 and `~/.ssh/id_ed25519.pub` (mode `0644`). Windows bootstrap loads the key into
 the Windows OpenSSH agent; WSL uses that agent through a socket bridge. OCI and
 Gateway use a public-key selector for authentication with an available agent.
-Automatic forwarding is enabled only from workstations to Syntax.
+Automatic forwarding is enabled only from workstations to Syntax, Gateway,
+and OCI.
 
 `secrets/syntax.yaml` contains the encrypted Ubiquiti key pair and has only the
 operator age recipient. Syntax alone provisions `~/.ssh/ubnt-20220508` (mode

@@ -9,18 +9,33 @@ local_socket=$runtime/ssh-agent.socket
 interactive_socket=$runtime/ssh-agent-interactive.sock
 owner_file=$runtime/ssh-agent-interactive.owner
 
+agent_reachable() {
+  local reply status=0
+  [[ -S $1 ]] || return 1
+  reply=$(LC_ALL=C SSH_AUTH_SOCK=$1 timeout -k 1s 2s /usr/bin/ssh-add -l 2>&1) || status=$?
+  # OpenSSH returns 1 for a reachable agent with no identities.
+  [[ $status == 0 || ( $status == 1 && $reply == 'The agent has no identities.' ) ]]
+}
+
+if [[ ${1:-} == --shell-socket ]]; then
+  if agent_reachable "$incoming"; then
+    printf '%s\n' "$incoming"
+  elif [[ $incoming != "$interactive_socket" ]] && agent_reachable "$interactive_socket"; then
+    printf '%s\n' "$interactive_socket"
+  else
+    printf '%s\n' "$local_socket"
+  fi
+  exit
+fi
+
 # Store an absolute socket target, never the selector itself or a symlink chain.
 selected=$local_socket
 if [[ -n ${SSH_CONNECTION:-} && $incoming == /* && -S $incoming ]] &&
   normalized=$(realpath -s -- "$incoming") &&
   [[ $normalized != "$(realpath -s -- "$interactive_socket")" ]] &&
-  candidate=$(realpath -e -- "$incoming"); then
-  status=0
-  reply=$(LC_ALL=C SSH_AUTH_SOCK=$candidate timeout -k 1s 2s /usr/bin/ssh-add -l 2>&1) || status=$?
-  # OpenSSH returns 1 for a reachable agent with no identities.
-  if [[ $status == 0 || ( $status == 1 && $reply == 'The agent has no identities.' ) ]]; then
-    selected=$candidate
-  fi
+  candidate=$(realpath -e -- "$incoming") &&
+  agent_reachable "$candidate"; then
+  selected=$candidate
 fi
 
 read -r owner </proc/sys/kernel/random/uuid

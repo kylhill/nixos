@@ -32,22 +32,32 @@ in
   ];
 
   programs = {
-    bash.shellAliases.do-updates = ''SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket" "$HOME/infra/update.sh"'';
+    bash = {
+      shellAliases.do-updates = ''SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket" "$HOME/infra/update.sh"'';
 
-    bash.profileExtra = lib.mkAfter ''
-      if [[ $- == *i* ]] \
-        && [[ -z "''${TMUX:-}" ]] \
-        && [[ "''${TERM:-}" != dumb ]]; then
-        exec ${lib.getExe attach}
-      fi
+      initExtra = ''
+        if [[ -n "''${XDG_RUNTIME_DIR:-}" && -z "''${TMUX:-}" ]]; then
+          SSH_AUTH_SOCK="$(${lib.getExe attach} --shell-socket)"
+          export SSH_AUTH_SOCK
+          unset SSH_AGENT_PID
+        fi
+      '';
 
-      if [[ $- == *i* && -n "''${TMUX:-}" ]]; then
-        export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent-interactive.sock"
-      else
-        export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
-      fi
-      unset SSH_AGENT_PID
-    '';
+      profileExtra = lib.mkAfter ''
+        if [[ $- == *i* ]] \
+          && [[ -z "''${TMUX:-}" ]] \
+          && [[ "''${TERM:-}" != dumb ]]; then
+          exec ${lib.getExe attach}
+        fi
+
+        if [[ $- == *i* && -n "''${TMUX:-}" ]]; then
+          export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent-interactive.sock"
+        elif [[ $- != *i* ]]; then
+          export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+        fi
+        unset SSH_AGENT_PID
+      '';
+    };
 
     tmux.extraConfig = lib.mkAfter ''
       set-environment -gu SSH_AGENT_PID

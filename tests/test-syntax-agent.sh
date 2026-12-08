@@ -62,6 +62,17 @@ attach first "$scratch/first" "$scratch/first"
 older=$client
 attach second "$scratch/second" "$scratch/second"
 newer=$client
+vscode=$scratch/vscode-ssh-auth-sock-fixture
+ln -s "$scratch/first" "$vscode"
+shell_socket() {
+  SSH_AUTH_SOCK=$1 bash "$repo/scripts/syntax-tmux-attach.sh" --shell-socket
+}
+[[ $(shell_socket "$vscode") == "$vscode" ]]
+[[ $(shell_socket "$scratch/first") == "$scratch/first" ]]
+ln -sfn "$scratch/missing" "$vscode"
+[[ $(shell_socket "$vscode") == "$interactive" ]]
+[[ $(shell_socket "") == "$interactive" ]]
+expect_socket "$scratch/second"
 detach first "$older"
 expect_socket "$scratch/second"
 detach second "$newer"
@@ -83,6 +94,10 @@ kill -KILL "$client"
 wait "$client" 2>/dev/null || true
 touch "$scratch/killed.detach"
 expect_socket "$scratch/first"
+ln -sfn "$scratch/stale" "$interactive"
+[[ $(shell_socket "$vscode") == "$local_socket" ]]
+[[ $(shell_socket "$interactive") == "$local_socket" ]]
+expect_socket "$scratch/stale"
 attach self "$interactive" "$local_socket"
 detach self "$client"
 

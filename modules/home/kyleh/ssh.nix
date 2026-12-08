@@ -11,7 +11,8 @@ let
   hosts = networkHosts;
   adminPublicKey = (import ../../../lib/inventory.nix).user.sshPublicKey;
   syntaxHosts = "syntax ${hosts.syntax.fqdn} syntax.l.tacomafia.net 192.168.1.30";
-  managedHosts = "gateway ${hosts.gateway.fqdn} gateway.tacomafia.net 192.168.1.1 oci ${hosts.oci.fqdn} oci.tacomafia.net 192.168.6.6 unifi-vm.l.tacomafia.net";
+  forwardingHosts = "${syntaxHosts} gateway ${hosts.gateway.fqdn} gateway.tacomafia.net 192.168.1.1 oci ${hosts.oci.fqdn} oci.tacomafia.net 192.168.6.6";
+  managedHosts = "${forwardingHosts} unifi-vm.l.tacomafia.net";
   rootHosts = "htpc htpc.l.tacomafia.net htpc? htpc?.l.tacomafia.net kvm kvm.l.tacomafia.net";
   identityFile = if sshLocalIdentity then "~/.ssh/id_ed25519" else "~/.ssh/id_ed25519-admin.pub";
 in
@@ -33,13 +34,13 @@ in
 
       "htpc htpc? kvm wap wap? sw-16".HostName = "%h.l.tacomafia.net";
 
-      syntax-forwarding = lib.hm.dag.entryBefore [ "managed" ] {
-        header = "Host ${syntaxHosts}";
+      workstation-forwarding = lib.hm.dag.entryBefore [ "managed" ] {
+        header = "Host ${forwardingHosts}";
         ForwardAgent = sshWorkstation;
       };
 
       managed = {
-        header = "Host ${syntaxHosts} ${managedHosts}";
+        header = "Host ${managedHosts}";
         ControlMaster = "auto";
         ControlPath = "~/.cache/ssh/%C.sock";
         ControlPersist = "10m";
@@ -58,7 +59,7 @@ in
       };
 
       admin-identity = {
-        header = "Host ${syntaxHosts} ${managedHosts} ${rootHosts} github.com ${hosts.git.fqdn}";
+        header = "Host ${managedHosts} ${rootHosts} github.com ${hosts.git.fqdn}";
         IdentityFile = identityFile;
         IdentitiesOnly = true;
       };
