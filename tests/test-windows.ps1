@@ -171,7 +171,12 @@ exit $global:NixosWindowsFixture.bootstrapExit
     Assert-Calls $bootstrapCalls[0..4]
 
     # Run the provisioner against a disposable profile with the host's OpenSSH
-    # parser. No native Windows tool or real profile is used.
+    # parser. Create fresh inputs so their modes come from the fixture umask
+    # even when the source tree is group-writable or in the Nix store.
+    $provision = Join-Path $fixtureDir 'provision-ssh-config.ps1'
+    foreach ($name in 'provision-ssh-config.ps1', 'ssh-windows.conf', 'id_ed25519-admin.pub') {
+        [IO.File]::WriteAllBytes((Join-Path $fixtureDir $name), [IO.File]::ReadAllBytes((Join-Path $repoDir "windows/$name")))
+    }
     $env:USERPROFILE = Join-Path $fixtureDir 'Windows profile'
     $env:WINDIR = Join-Path $fixtureDir 'Windows'
     $fakeSSH = Join-Path $env:WINDIR 'System32/OpenSSH/ssh.exe'
@@ -187,9 +192,7 @@ exit $global:NixosWindowsFixture.bootstrapExit
     Set-Content $userDropIn 'Host personal.example'
     Set-Content $config 'Host previous.example'
     $portable = Join-Path $fixtureDir 'portable'
-    Copy-Item (Join-Path $repoDir 'tests/fixtures/windows-ssh-config') $portable
-    (Get-Item $portable).IsReadOnly = $false
-    $provision = Join-Path $repoDir 'windows/provision-ssh-config.ps1'
+    [IO.File]::WriteAllBytes($portable, [IO.File]::ReadAllBytes((Join-Path $repoDir 'tests/fixtures/windows-ssh-config')))
     & $provision -DotfilesConfig $portable
     $installedHash = (Get-FileHash $config).Hash
     $installedTime = (Get-Item $config).LastWriteTimeUtc

@@ -12,4 +12,6 @@ export TMPDIR="$fixture_dir"
 export XDG_CACHE_HOME="$fixture_dir/cache"
 export XDG_CONFIG_HOME="$fixture_dir/config"
 export XDG_DATA_HOME="$fixture_dir/data"
+# Linux OpenSSH rejects group- or world-writable SSH configuration.
+umask 077
 pwsh -NoLogo -NoProfile -File "$repo_dir/tests/test-windows.ps1"
