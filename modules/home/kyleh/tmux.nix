@@ -25,8 +25,15 @@ in
       set -g message-style "bg=${colors.base01},fg=${colors.base1}"
 
       set -g status-left "#[bg=${colors.green},fg=${colors.base03}]#{?client_prefix,#[bg=${colors.yellow}],} 󱄅 #[fg=${colors.green},bg=${colors.base01}]#{?client_prefix,#[fg=${colors.yellow}],}"
-      set -g status-right "#[fg=${colors.base02},bg=${colors.base01}]#[fg=${colors.base1},bg=${colors.base02}] %H:%M "
+      set -g status-right "#[fg=${colors.base02},bg=${colors.base01}]#[fg=${colors.base1},bg=${colors.base02}] %I:%M %p "
       set -g status-interval 60
+
+      # Size windows to the most recently active client so stale, disconnected
+      # clients do not pin the width after a reconnect.
+      set -g window-size latest
+      setw -g aggressive-resize on
+      set-hook -g client-attached 'refresh-client -S'
+      set-hook -g client-session-changed 'refresh-client -S'
 
       setw -g window-status-style "fg=${colors.base1},bg=${colors.base01}"
       setw -g window-status-current-style "fg=${colors.base1},bg=${colors.base02}"
