@@ -7,6 +7,8 @@
     enable = true;
     settings = {
       alias.vlog = "log --show-signature";
+      branch.sort = "-committerdate";
+      column.branch = "auto";
       core = {
         autocrlf = "input";
         whitespace = "cr-at-eol";
@@ -28,6 +30,7 @@
       rebase.autoSquash = true;
       rerere.enabled = true;
       safe.bareRepository = "explicit";
+      tag.sort = "version:refname";
       user = {
         inherit (homeIdentity) email;
         name = homeIdentity.fullName;

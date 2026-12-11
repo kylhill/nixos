@@ -2,10 +2,11 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 let
-  mkSnacksMap = key: command: desc: {
+  mkLuaMap = key: command: desc: {
     inherit key;
     mode = "n";
     action = "<cmd>lua ${command}<cr>";
@@ -34,10 +35,118 @@ in
         git.enable = false;
       };
 
-      colorschemes.base16 = {
-        enable = true;
-        colorscheme = "solarized-dark";
+      lsp.servers = {
+        "*".config.capabilities.__raw = ''require("blink.cmp").get_lsp_capabilities()'';
+        nil_ls = {
+          enable = true;
+          packageFallback = true;
+        };
+        bashls = {
+          enable = true;
+          packageFallback = true;
+          config.init_options = {
+            backgroundAnalysisMaxFiles = 0;
+            shellcheckPath = "";
+            shfmt.path = "";
+          };
+        };
+        yamlls = {
+          enable = true;
+          packageFallback = true;
+          config.settings.yaml = {
+            schemaStore.enable = false;
+            format.enable = false;
+          };
+        };
       };
+
+      diagnostic.settings = {
+        severity_sort = true;
+        virtual_text = false;
+        float.source = "if_many";
+      };
+
+      extraConfigLuaPre = ''
+        require("NeoSolarized").setup({
+          style = "dark",
+          transparent = false,
+          on_highlights = function(hl, colors)
+            hl.Keyword = { fg = colors.green }
+            hl.Statement = { link = "Keyword" }
+            hl.Conditional = { link = "Keyword" }
+            hl.Repeat = { link = "Keyword" }
+            hl.Include = { link = "Keyword" }
+            hl.Exception = { link = "Keyword" }
+            hl.Function = { fg = colors.blue }
+            hl.Type = { fg = colors.orange }
+            hl.String = { fg = colors.aqua }
+            hl["@lsp.type.keyword"] = { link = "Keyword" }
+            hl["@lsp.typemod.function.defaultLibrary"] = { link = "Function" }
+            hl["@lsp.typemod.method.defaultLibrary"] = { link = "Function" }
+            hl["@lsp.typemod.type.defaultLibrary"] = { fg = colors.green }
+            hl.Visual = { bg = "#274642" }
+          end,
+        })
+        vim.cmd.colorscheme("NeoSolarized")
+
+        if vim.env.SSH_CONNECTION then
+          local osc52 = require("vim.ui.clipboard.osc52")
+          vim.g.clipboard = {
+            name = "OSC 52 (copy only)",
+            copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+            paste = { ["+"] = function() return {}, "v" end, ["*"] = function() return {}, "v" end },
+            cache_enabled = 0,
+          }
+        end
+      '';
+
+      autoCmd = [
+        {
+          event = "BufReadPost";
+          callback.__raw = ''
+            function(event)
+              local options = vim.bo[event.buf]
+              if options.buftype ~= "" or options.filetype == "gitcommit"
+                or options.filetype == "gitrebase" then
+                return
+              end
+              local mark = vim.api.nvim_buf_get_mark(event.buf, '"')
+              if mark[1] > 0 and mark[1] <= vim.api.nvim_buf_line_count(event.buf) then
+                local line = vim.api.nvim_buf_get_lines(event.buf, mark[1] - 1, mark[1], false)[1]
+                vim.api.nvim_win_set_cursor(0, { mark[1], math.min(mark[2], #line) })
+              end
+            end
+          '';
+        }
+        {
+          event = "TextYankPost";
+          callback.__raw = "function() vim.hl.on_yank({ timeout = 150 }) end";
+        }
+      ];
+
+      lsp.onAttach = ''
+        local function map(lhs, rhs, desc)
+          vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = desc })
+        end
+        map("gd", vim.lsp.buf.definition, "Go to Definition")
+        map("grr", Snacks.picker.lsp_references, "Find References")
+        map("K", vim.lsp.buf.hover, "Hover Documentation")
+        map("grn", vim.lsp.buf.rename, "Rename Symbol")
+        map("gra", vim.lsp.buf.code_action, "Code Action")
+      '';
+
+      extraPlugins = [
+        (pkgs.vimUtils.buildVimPlugin {
+          pname = "NeoSolarized.nvim";
+          version = "unstable-2025-05-15";
+          src = pkgs.fetchFromGitHub {
+            owner = "Tsuzat";
+            repo = "NeoSolarized.nvim";
+            rev = "3c55ad358c062aa4879950c4f83b4deeac6b72df";
+            hash = "sha256-Z8XiaYpGyvCBb96hKbIj0ud4/sQl1K6gino20tDtiAQ=";
+          };
+        })
+      ];
 
       globals = {
         mapleader = " ";
@@ -45,12 +154,16 @@ in
 
       opts = {
         autowrite = true;
+        background = "dark";
         clipboard.__raw = ''
           vim.env.SSH_CONNECTION and "" or "unnamedplus"
         '';
         confirm = true;
         cursorline = true;
         expandtab = true;
+        foldexpr = "v:lua.vim.treesitter.foldexpr()";
+        foldlevelstart = 99;
+        foldmethod = "expr";
         ignorecase = true;
         modeline = false;
         mouse = "a";
@@ -76,15 +189,15 @@ in
       };
 
       keymaps = [
-        (mkSnacksMap "<leader><space>" "Snacks.picker.files()" "Find Files")
-        (mkSnacksMap "<leader>," "Snacks.picker.buffers()" "Buffers")
-        (mkSnacksMap "<leader>/" "Snacks.picker.grep()" "Grep")
-        (mkSnacksMap "<leader>:" "Snacks.picker.command_history()" "Command History")
-        (mkSnacksMap "<leader>e" "Snacks.explorer()" "Explorer")
-        (mkSnacksMap "<leader>fr" "Snacks.picker.recent()" "Recent Files")
-        (mkSnacksMap "<leader>sb" "Snacks.picker.lines()" "Buffer Lines")
+        (mkLuaMap "<leader><space>" "Snacks.picker.files()" "Find Files")
+        (mkLuaMap "<leader>," "Snacks.picker.buffers()" "Buffers")
+        (mkLuaMap "<leader>/" "Snacks.picker.grep()" "Grep")
+        (mkLuaMap "<leader>:" "Snacks.picker.command_history()" "Command History")
+        (mkLuaMap "<leader>e" "Snacks.explorer()" "Explorer")
+        (mkLuaMap "<leader>fr" "Snacks.picker.recent()" "Recent Files")
+        (mkLuaMap "<leader>sb" "Snacks.picker.lines()" "Buffer Lines")
         (
-          (mkSnacksMap "<leader>sw" "Snacks.picker.grep_word()" "Visual Selection or Word")
+          (mkLuaMap "<leader>sw" "Snacks.picker.grep_word()" "Visual Selection or Word")
           // {
             mode = [
               "n"
@@ -92,23 +205,67 @@ in
             ];
           }
         )
-        (mkSnacksMap "<leader>sh" "Snacks.picker.help()" "Help Pages")
-        (mkSnacksMap "<leader>sk" "Snacks.picker.keymaps()" "Keymaps")
-        (mkSnacksMap "<leader>sR" "Snacks.picker.resume()" "Resume")
+        (mkLuaMap "<leader>sh" "Snacks.picker.help()" "Help Pages")
+        (mkLuaMap "<leader>sk" "Snacks.picker.keymaps()" "Keymaps")
+        (mkLuaMap "<leader>sR" "Snacks.picker.resume()" "Resume")
+        (mkLuaMap "<leader>gs" "Snacks.picker.git_status()" "Git Status")
+        (mkLuaMap "<leader>gd" "Snacks.picker.git_diff()" "Git Diff")
+        (mkLuaMap "<leader>gl" "Snacks.picker.git_log()" "Git Log")
+        (mkLuaMap "<leader>gb" "Snacks.picker.git_branches()" "Git Branches")
+        (mkLuaMap "<leader>gf" "Snacks.picker.git_log_file()" "Git File History")
+        (mkLuaMap "<leader>gg" "Snacks.lazygit()" "Lazygit")
+        (mkLuaMap "<leader>ghn" ''require("gitsigns").nav_hunk("next")'' "Next Hunk")
+        (mkLuaMap "<leader>ghN" ''require("gitsigns").nav_hunk("prev")'' "Previous Hunk")
+        (mkLuaMap "<leader>ghp" ''require("gitsigns").preview_hunk()'' "Preview Hunk")
+        (mkLuaMap "<leader>ghs" ''require("gitsigns").stage_hunk()'' "Stage Hunk")
+        (mkLuaMap "<leader>ghr" ''require("gitsigns").reset_hunk()'' "Reset Hunk")
+        (mkLuaMap "<leader>ghb" ''require("gitsigns").blame_line()'' "Blame Line")
+        (mkLuaMap "<leader>cf" ''require("conform").format({ async = true })'' "Format Buffer")
+        (mkLuaMap "<leader>cd" "vim.diagnostic.open_float()" "Diagnostic Details")
+        (mkLuaMap "<leader>sd" "Snacks.picker.diagnostics()" "Workspace Diagnostics")
+        (mkLuaMap "<leader>sD" "Snacks.picker.diagnostics_buffer()" "Buffer Diagnostics")
+        {
+          key = "<leader>y";
+          mode = [
+            "n"
+            "x"
+          ];
+          action = ''"+y'';
+          options.desc = "Copy to Clipboard";
+        }
       ];
 
       plugins = {
         tmux-navigator.enable = true;
         mini-ai.enable = true;
         mini-pairs.enable = true;
+        lspconfig.enable = true;
         blink-cmp = {
           enable = true;
+          setupLspCapabilities = false;
           settings.keymap.preset = "super-tab";
+        };
+        conform-nvim = {
+          enable = true;
+          autoInstall.enable = true;
+          settings = {
+            formatters_by_ft = {
+              nix = [ "nixfmt" ];
+              sh = [ "shfmt" ];
+            };
+            formatters.shfmt.prepend_args = [
+              "-i"
+              "2"
+            ];
+          };
         };
         gitsigns.enable = true;
         lualine = {
           enable = true;
-          settings.options.globalstatus = true;
+          settings.options = {
+            globalstatus = true;
+            theme = "NeoSolarized";
+          };
         };
         noice = {
           enable = true;

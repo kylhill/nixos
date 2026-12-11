@@ -25,7 +25,8 @@ in
       set -g message-style "bg=${colors.base01},fg=${colors.base1}"
 
       set -g status-left "#[bg=${colors.green},fg=${colors.base03}]#{?client_prefix,#[bg=${colors.yellow}],} 󱄅 #[fg=${colors.green},bg=${colors.base01}]#{?client_prefix,#[fg=${colors.yellow}],}"
-      set -g status-right ""
+      set -g status-right "#[fg=${colors.base02},bg=${colors.base01}]#[fg=${colors.base1},bg=${colors.base02}] %H:%M "
+      set -g status-interval 60
 
       setw -g window-status-style "fg=${colors.base1},bg=${colors.base01}"
       setw -g window-status-current-style "fg=${colors.base1},bg=${colors.base02}"

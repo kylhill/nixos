@@ -9,6 +9,16 @@ in
       enable = true;
       config.theme = "Solarized (dark)";
     };
+    delta = {
+      enable = true;
+      enableGitIntegration = true;
+      options = {
+        dark = true;
+        syntax-theme = "Solarized (dark)";
+        line-numbers = true;
+        side-by-side = false;
+      };
+    };
     fd.enable = true;
     fzf = {
       enable = true;
@@ -44,6 +54,18 @@ in
       };
     };
     ripgrep.enable = true;
+    lazygit = {
+      enable = true;
+      settings.gui.theme = {
+        activeBorderColor = [
+          colors.green
+          "bold"
+        ];
+        inactiveBorderColor = [ colors.base01 ];
+        selectedLineBgColor = [ colors.base02 ];
+        defaultFgColor = [ colors.base0 ];
+      };
+    };
 
     direnv = {
       enable = true;
