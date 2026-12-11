@@ -54,6 +54,7 @@
     dleyna.enable = false;
     gnome = {
       gnome-remote-desktop.enable = false;
+      gnome-software.enable = false;
       gnome-user-share.enable = false;
       rygel.enable = false;
     };
@@ -91,6 +92,7 @@
     ];
 
     systemPackages = [
+      pkgs.android-tools
       pkgs.file-roller
       pkgs.unzip
     ];

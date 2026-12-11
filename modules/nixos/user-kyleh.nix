@@ -41,6 +41,8 @@ in
     };
   };
 
+  security.sudo.execWheelOnly = true;
+
   home-manager = {
     extraSpecialArgs = {
       inherit inputs unstablePkgs;
