@@ -77,16 +77,15 @@ The repository-validation job keeps `/nix` and its database job-local. They moun
 `/opt/cache/nix:/opt/cache/nix` and use `scripts/ci/with-nix-cache.sh` to share
 compressed binary archives with the infra repository under `binary-v1/YYYY-MM`.
 The helper trusts only this runner-local cache, retaining upstream signature
-checks. The existing same-repository PR restriction defines its write trust
-boundary. It checks the development tools, exports the shell closure, and runs
-validation. Export failures warn; build, probe, and validation failures fail CI.
+checks. Because that trust bypasses signatures, any job that can mount the
+volume can poison it. The existing same-repository PR restriction defines the
+write boundary. It realizes the development shell once into a profile, copies
+its closure into the current month, and runs validation in that profile. Publication
+failures warn; build and validation failures fail CI.
 
-The current and previous UTC months are retained. Jobs restore from either and
-publish into the current month. Cleanup removes complete older generations at
-startup only when an exclusive lifecycle lock is available. All readers and
-publishers hold the shared lock through validation; busy caches defer cleanup.
-Infra and nixos use the same lock protocol. Retention bounds months, not bytes.
-The old shared Nix store is ignored and left untouched. No runner apply is needed.
+The current and previous UTC months are retained, and the helper removes older
+generations at startup. The capacity-one runner needs no locking.
+Retention bounds months, not bytes. No runner apply is needed.
 
 `./test.sh --ci` also runs disposable cache fixtures. For focused local checks,
 run `./test.sh --sandbox --lint` and `bash tests/test-ci-cache.sh`. No real cache,
