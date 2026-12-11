@@ -4,20 +4,6 @@
   ...
 }:
 {
-  nixpkgs.overlays = [
-    (_final: prev: {
-      gnome-console = prev.gnome-console.overrideAttrs (oldAttrs: {
-        # Console 50 uses a tuple format while iterating its a{sv} custom
-        # livery dictionary, causing every custom palette to be rejected.
-        postPatch = (oldAttrs.postPatch or "") + ''
-          substituteInPlace src/kgx-livery-manager.c \
-            --replace-fail 'g_variant_iter_next (iter, "(&sv)"' \
-                           'g_variant_iter_next (iter, "{&sv}"'
-        '';
-      });
-    })
-  ];
-
   console.colors = [
     "002b36"
     "dc322f"
