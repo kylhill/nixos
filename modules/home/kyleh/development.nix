@@ -1,3 +1,4 @@
+{ config, lib, ... }:
 let
   colors = import ./solarized.nix;
 in
@@ -56,14 +57,20 @@ in
     ripgrep.enable = true;
     lazygit = {
       enable = true;
-      settings.gui.theme = {
-        activeBorderColor = [
-          colors.green
-          "bold"
+      settings = {
+        # Delta reads its Solarized options from Git; Lazygit uses Git's own diff when staging.
+        git.diffRenderers = [
+          { command = "${lib.getExe config.programs.delta.package} --paging=never"; }
         ];
-        inactiveBorderColor = [ colors.base01 ];
-        selectedLineBgColor = [ colors.base02 ];
-        defaultFgColor = [ colors.base0 ];
+        gui.theme = {
+          activeBorderColor = [
+            colors.green
+            "bold"
+          ];
+          inactiveBorderColor = [ colors.base01 ];
+          selectedLineBgColor = [ colors.base02 ];
+          defaultFgColor = [ colors.base0 ];
+        };
       };
     };
 

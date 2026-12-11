@@ -35,6 +35,13 @@ in
         git.enable = false;
       };
 
+      # Suffix formatter and linter packages so project-provided tools take precedence.
+      extraPackagesAfter = with pkgs; [
+        nixfmt
+        shellcheck
+        shfmt
+      ];
+
       lsp.servers = {
         "*".config.capabilities.__raw = ''require("blink.cmp").get_lsp_capabilities()'';
         nil_ls = {
@@ -44,7 +51,8 @@ in
         bashls = {
           enable = true;
           packageFallback = true;
-          config.init_options = {
+          # The server pulls bashIde settings from the client, replacing initialization options.
+          config.settings.bashIde = {
             backgroundAnalysisMaxFiles = 0;
             shellcheckPath = "";
             shfmt.path = "";
@@ -80,6 +88,8 @@ in
             hl.Function = { fg = colors.blue }
             hl.Type = { fg = colors.orange }
             hl.String = { fg = colors.aqua }
+            hl["@keyword.operator"] = { link = "Keyword" }
+            hl["@function.builtin"] = { link = "Function" }
             hl["@lsp.type.keyword"] = { link = "Keyword" }
             hl["@lsp.typemod.function.defaultLibrary"] = { link = "Function" }
             hl["@lsp.typemod.method.defaultLibrary"] = { link = "Function" }
@@ -89,7 +99,11 @@ in
         })
         vim.cmd.colorscheme("NeoSolarized")
 
-        if vim.env.SSH_CONNECTION then
+        -- Without a local display, copy through tmux or SSH to the client terminal.
+        local remote = not (vim.env.WAYLAND_DISPLAY or vim.env.DISPLAY)
+          and (vim.env.TMUX or vim.env.SSH_CONNECTION or vim.env.SSH_TTY)
+        if remote then
+          vim.o.clipboard = ""
           local osc52 = require("vim.ui.clipboard.osc52")
           vim.g.clipboard = {
             name = "OSC 52 (copy only)",
@@ -117,6 +131,11 @@ in
               end
             end
           '';
+        }
+        {
+          event = "FileType";
+          pattern = "nix";
+          command = "setlocal shiftwidth=2";
         }
         {
           event = "TextYankPost";
@@ -155,9 +174,7 @@ in
       opts = {
         autowrite = true;
         background = "dark";
-        clipboard.__raw = ''
-          vim.env.SSH_CONNECTION and "" or "unnamedplus"
-        '';
+        clipboard = "unnamedplus";
         confirm = true;
         cursorline = true;
         expandtab = true;
@@ -247,16 +264,11 @@ in
         };
         conform-nvim = {
           enable = true;
-          autoInstall.enable = true;
           settings = {
             formatters_by_ft = {
               nix = [ "nixfmt" ];
               sh = [ "shfmt" ];
             };
-            formatters.shfmt.prepend_args = [
-              "-i"
-              "2"
-            ];
           };
         };
         gitsigns.enable = true;
@@ -307,7 +319,6 @@ in
 
         lint = {
           enable = true;
-          autoInstall.enable = true;
           lintersByFt.sh = [ "shellcheck" ];
         };
       };
