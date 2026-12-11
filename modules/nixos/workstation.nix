@@ -99,11 +99,7 @@
       # Broad Unicode coverage
       pkgs.noto-fonts
 
-      # Microsoft metric-compatible fonts
-      pkgs.carlito
-      pkgs.caladea
-
-      # Actual Microsoft fonts
+      # Microsoft fonts
       pkgs.corefonts
       pkgs.vista-fonts
     ];

@@ -20,5 +20,5 @@ _: {
     "wifi.wake-on-wlan" = 0;
   };
 
-  powerManagement.powertop.enable = true;
+  powerManagement.powertop.enable = false;
 }

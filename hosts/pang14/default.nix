@@ -102,7 +102,6 @@
     ];
     home.packages = [
       pkgs.ncdu
-      pkgs.sysstat
     ];
     home.stateVersion = "26.05";
   };

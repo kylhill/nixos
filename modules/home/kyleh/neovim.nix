@@ -51,7 +51,6 @@ in
         confirm = true;
         cursorline = true;
         expandtab = true;
-        guifont = "CaskaydiaCove Nerd Font Mono:h10";
         ignorecase = true;
         modeline = false;
         mouse = "a";
