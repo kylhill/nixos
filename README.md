@@ -115,19 +115,21 @@ authorized keys, Nix bootstrap, and systemd linger remain Ansible-owned.
 
 The standalone flake constructor initializes `home.username` from the shared
 user inventory and `home.homeDirectory` and `home.stateVersion` from the home
-inventory. Home Manager expires generations after seven days. Syntax and WSL
-run expiry through a weekly user timer. Ansible maintenance runs `./apply.sh
-expire` as the operator on Gateway and OCI, where user managers do not linger.
-WSL's timer also collects unreachable store paths. Ansible maintenance collects
-the shared Nix store on the Ubuntu servers, and native NixOS uses system garbage
-collection.
+inventory. Ansible installs native packages and recovery tools, provisions
+accounts and infrastructure credentials, and runs seven-day Home Manager
+generation expiry before collecting unreachable paths from the shared Nix store.
+WSL retains its weekly user timer and native NixOS uses system garbage collection.
 
-Gateway, OCI, Syntax, and WSL use APT's Git, `less`, and SSH client through
-the shared Ubuntu headless profile. Home Manager also generates `htoprc`.
-Ansible provides htop on the servers, and you can install it on WSL when needed.
+Gateway, OCI, Syntax, and WSL use APT's Git, `less`, Bash completions, and SSH
+client. Gateway and OCI use APT's Vim Tiny, including with sudo's preserved
+editor variables. Syntax uses Nixvim. Home Manager owns the shell, editor
+preferences, SSH client policy, interactive tools, personal credentials,
+`~/.hushlogin`, and selected user services. Ansible owns database client
+profiles and system-wide terminfo on the servers.
 
-Ansible provisions and activates the standalone homes on Syntax, Gateway, and
-OCI. To apply a standalone configuration from the repository as its user:
+On Syntax, Gateway, and OCI, the Ansible Nix role activates Home Manager
+during bootstrap and regular provisioning. The `nix_home` and `update` tags
+can also select activation. To activate it directly as the operator:
 
 ```bash
 cd ~/nixos
@@ -135,8 +137,13 @@ cd ~/nixos
 ```
 
 The script builds the activation package directly when Home Manager is absent.
-Home Manager stops if an existing file conflicts with a managed path. Move any
-such file aside before retrying activation.
+Standalone build, switch, and expiry use committed inputs with
+`--no-update-lock-file`. Use `./update.sh` or Renovate for input updates.
+
+Before the first activation, review any conflicting files Home Manager
+reports. Move reviewed stock startup files and any existing regular
+`~/.hushlogin` into a private backup directory as the operator, then retry.
+Leave an existing Home Manager symlink in place.
 
 ### Windows and WSL maintenance
 

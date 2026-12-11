@@ -2,7 +2,6 @@
   config,
   lib,
   networkHosts,
-  pkgs,
   sshWorkstation,
   sshLocalIdentity,
   ...
@@ -25,7 +24,6 @@ in
 
   programs.ssh = {
     enable = true;
-    package = lib.mkDefault pkgs.opensshWithKerberos;
     enableDefaultConfig = false;
     settings = {
       syntax.HostName = hosts.syntax.fqdn;

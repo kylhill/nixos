@@ -45,10 +45,10 @@ run_case() {
 }
 
 run_case syntax switch 0
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#syntax" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#syntax" ]]
 
 run_case gateway build 0
-[[ $calls == "home-manager build --flake path:$fixture_dir/repo#gateway" ]]
+[[ $calls == "home-manager build --no-update-lock-file --flake path:$fixture_dir/repo#gateway" ]]
 
 unset SSH_AUTH_SOCK XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
 export FIXTURE_CHECK_WSL_ENV=true
@@ -60,7 +60,7 @@ run_case pang14 switch 0 Ubuntu
 [[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#wsl" ]]
 
 run_case pang14 build 0 Ubuntu
-[[ $calls == "home-manager build --flake path:$fixture_dir/repo#wsl" ]]
+[[ $calls == "home-manager build --no-update-lock-file --flake path:$fixture_dir/repo#wsl" ]]
 
 run_case pang14 test 2 Ubuntu
 [[ -z $calls ]]
@@ -75,7 +75,7 @@ run_case oci boot 2
 grep -q 'boot is only available for the pang14 NixOS configuration' "$fixture_dir/output"
 
 run_case syntax DEFAULT 0
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#syntax" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#syntax" ]]
 run_case pang14 switch 0 '' true
 [[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#wsl" ]]
 run_case pang14 boot 2 '' true
@@ -87,22 +87,22 @@ run_case syntax switch 17
 [[ $calls == home-manager* ]]
 unset FAIL_APPLY_TOOL
 run_case syntax switch 0
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#syntax" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#syntax" ]]
 
 run_case gateway expire 0
-[[ $calls == "nix eval --raw path:$fixture_dir/repo#homeConfigurations.gateway.config.services.home-manager.autoExpire.timestamp"$'\n'"home-manager expire-generations -7 days" ]]
+[[ $calls == "nix eval --raw --no-update-lock-file path:$fixture_dir/repo#homeConfigurations.gateway.config.services.home-manager.autoExpire.timestamp"$'\n'"home-manager expire-generations -7 days" ]]
 
 mkdir -p "$XDG_STATE_HOME/nix/profiles/profile/bin" "$HOME/.nix-profile/bin"
 mv "$fixture_dir/tools/bin/home-manager" "$XDG_STATE_HOME/nix/profiles/profile/bin/"
 run_case oci switch 0
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#oci" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#oci" ]]
 mv "$XDG_STATE_HOME/nix/profiles/profile/bin/home-manager" "$HOME/.nix-profile/bin/"
 run_case oci switch 0
-[[ $calls == "home-manager switch --flake path:$fixture_dir/repo#oci" ]]
+[[ $calls == "home-manager switch --no-update-lock-file --flake path:$fixture_dir/repo#oci" ]]
 rm "$HOME/.nix-profile/bin/home-manager"
 
 run_case oci switch 0
-[[ $calls == "nix build --no-link --print-out-paths path:$fixture_dir/repo#homeConfigurations.oci.activationPackage"$'\n'"activate" ]]
+[[ $calls == "nix build --no-link --print-out-paths --no-update-lock-file path:$fixture_dir/repo#homeConfigurations.oci.activationPackage"$'\n'"activate" ]]
 
 run_case windows-host switch 0 Ubuntu
 [[ $calls == "nix build --no-link --print-out-paths --no-update-lock-file path:$fixture_dir/repo#homeConfigurations.wsl.activationPackage"$'\n'"activate" ]]

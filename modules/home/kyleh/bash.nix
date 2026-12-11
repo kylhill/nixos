@@ -1,4 +1,5 @@
 {
+  lib,
   pkgs,
   ...
 }:
@@ -13,6 +14,7 @@ in
 
     sessionVariables = {
       PAGER = "less";
+      LESS = "-FRX";
     };
   };
 
@@ -72,6 +74,9 @@ in
 
     bash = {
       enable = true;
+      historySize = 20000;
+      historyFileSize = 50000;
+
       historyControl = [
         "ignoreboth"
         "erasedups"
@@ -96,7 +101,10 @@ in
         grep = "grep --color=auto";
       };
 
-      initExtra = ''
+      initExtra = lib.mkAfter ''
+        HISTTIMEFORMAT="%F %T  "
+        PROMPT_COMMAND+=('history -a')
+
         eval "$(${pkgs.coreutils}/bin/dircolors -b '${pkgs.dircolors-solarized}/256dark.no-bold')"
 
         if [[ -t 0 ]]; then

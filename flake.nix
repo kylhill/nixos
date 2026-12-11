@@ -120,10 +120,7 @@
                 inherit (home) homeDirectory stateVersion;
               };
               services.home-manager.autoExpire = {
-                enable = builtins.elem homeName [
-                  "syntax"
-                  "wsl"
-                ];
+                enable = homeName == "wsl";
                 frequency = "weekly";
                 timestamp = "-7 days";
                 store.cleanup = homeName == "wsl";

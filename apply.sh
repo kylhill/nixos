@@ -4,11 +4,10 @@ set -euo pipefail
 repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 action="${1:-switch}"
 host_name=$(hostname --short)
-lock_args=()
+lock_args=(--no-update-lock-file)
 
 if [[ -n ${WSL_DISTRO_NAME:-} ]] || grep -qi microsoft /proc/sys/kernel/osrelease; then
     home_name=wsl
-    lock_args=(--no-update-lock-file)
     export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
     export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 else
@@ -53,10 +52,10 @@ case "$action" in
         exec "$activation_package/activate"
         ;;
     build)
-        exec home-manager build --flake "$flake"
+        exec home-manager build "${lock_args[@]}" --flake "$flake"
         ;;
     expire)
-        timestamp=$(nix eval --raw \
+        timestamp=$(nix eval --raw "${lock_args[@]}" \
             "path:$repo_dir#homeConfigurations.$home_name.config.services.home-manager.autoExpire.timestamp")
         exec home-manager expire-generations "$timestamp"
         ;;
