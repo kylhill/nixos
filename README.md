@@ -500,8 +500,7 @@ the test runner enables them for its own invocations.
 The AI profile owns `~/.local/bin/codex` and the `codex-app-server` user
 service on Syntax and Pang14. Both use the Nix-managed package. The shared server runs
 in the foreground with `app-server --listen unix:// --remote-control`, serving
-local terminal clients and remote control from the same process. The pinned
-Codex 0.172.0 supports this startup flag even though it is hidden from help.
+local terminal clients and remote control from the same process.
 Systemd restarts it after exit; Home Manager restarts changed units when
 switching generations, so a Codex package upgrade also upgrades the running
 shared server. This interrupts active
@@ -847,6 +846,17 @@ boot default:
 ```
 
 Exercise the behavior affected by the change before promoting it.
+
+For `pang14` networking, verify Home VPN and OCI VPN **one at a time**.
+With each connected, `resolvectl status` should list `~.` and its DNS server
+(`192.168.6.1` or `10.60.60.1`) on the tunnel and no competing uplink DNS
+servers. Use `resolvectl query --type=AAAA example.org` to check IPv6 record
+lookup through that server; disconnect and confirm ordinary uplink DNS resumes.
+Check Firefox's `about:policies` for the disabled, locked `DNSOverHTTPS` policy.
+Verify `.local` lookup with `getent hosts` and printer discovery with
+`lpstat -e`; Avahi still provides DNS-SD for CUPS. Compare the connected Wi-Fi
+MAC (`nmcli -f GENERAL.HWADDR device show <interface>`) against the home DHCP
+reservation and confirm it is different but repeatable on another SSID.
 
 ### 4. Promote to the boot default
 

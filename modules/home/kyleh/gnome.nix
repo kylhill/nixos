@@ -88,7 +88,6 @@ in
       remove-old-trash-files = true;
     };
 
-    "org/gnome/desktop/peripherals/keyboard".numlock-state = true;
     "org/gnome/desktop/sound".event-sounds = false;
 
     "org/gnome/TextEditor" = {

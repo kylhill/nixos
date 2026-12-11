@@ -30,6 +30,7 @@ in
                 method = "auto";
               };
               wifi = {
+                cloned-mac-address = "permanent";
                 mode = "infrastructure";
                 powersave = 3;
                 ssid = "tacomafia_LAN";
@@ -59,10 +60,13 @@ in
               ipv4 = {
                 address1 = "192.168.6.8/24";
                 dns = "192.168.6.1;";
+                dns-priority = -100;
+                dns-search = "~.;";
                 method = "manual";
               };
               ipv6 = {
                 address1 = "fd06:4f9a:934d:6::8/64";
+                dns-priority = -100;
                 method = "manual";
               };
               wireguard = {
@@ -90,10 +94,13 @@ in
               ipv4 = {
                 address1 = "10.60.60.5/24";
                 dns = "10.60.60.1;";
+                dns-priority = -100;
+                dns-search = "~.;";
                 method = "manual";
               };
               ipv6 = {
                 address1 = "fd60:60ed:4bbc::5/64";
+                dns-priority = -100;
                 method = "manual";
               };
               wireguard = {

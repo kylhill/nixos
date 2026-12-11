@@ -38,6 +38,11 @@
   systemd.oomd.enableUserSlices = true;
 
   services = {
+    resolved = {
+      enable = true;
+      # Avahi owns mDNS for .local and DNS-SD printer discovery.
+      settings.Resolve.MulticastDNS = false;
+    };
     avahi = {
       enable = true;
       nssmdns4 = true;

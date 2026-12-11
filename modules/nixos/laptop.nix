@@ -15,9 +15,12 @@ _: {
     };
   };
 
-  networking.networkmanager.connectionConfig = {
-    "ethernet.wake-on-lan" = 0;
-    "wifi.wake-on-wlan" = 0;
+  networking.networkmanager = {
+    wifi.macAddress = "stable-ssid";
+    connectionConfig = {
+      "ethernet.wake-on-lan" = 0;
+      "wifi.wake-on-wlan" = 0;
+    };
   };
 
   powerManagement.powertop.enable = false;
