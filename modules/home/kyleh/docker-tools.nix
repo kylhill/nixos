@@ -40,11 +40,11 @@ _: {
       complete -F _complete_docker_containers dbash dsh dtail
 
       dprune() {
-        local exclude_patterns=(-e minecraft -e forgejo)
+        local exclude_patterns=(-e minecraft -e forgejo -e flexget)
         if [[ -n "''${1:-}" ]]; then
           exclude_patterns+=(-e "$1")
         fi
-        echo "Pruning Docker resources (excluding: minecraft, forgejo''${1:+, $1})..."
+        echo "Pruning Docker resources (excluding: minecraft, forgejo, flexget''${1:+, $1})..."
 
         docker ps -a --filter status=exited --filter status=created --format '{{.Names}}' |
           grep -Fv "''${exclude_patterns[@]}" |
