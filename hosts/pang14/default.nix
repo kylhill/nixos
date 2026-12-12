@@ -39,13 +39,10 @@
           ${pkgs.gnused}/bin/sed -i 's/^default .*/default @saved/' /boot/loader/loader.conf
           ${pkgs.gnugrep}/bin/grep -qx 'default @saved' /boot/loader/loader.conf
         '';
-        windows.windows = {
-          title = "Windows 11";
-          efiDeviceHandle = "HD0e";
-        };
       };
       efi = {
-        canTouchEfiVariables = false;
+        canTouchEfiVariables = true;
+        efiSysMountPoint = "/boot";
       };
     };
 
@@ -61,6 +58,12 @@
       forceImportRoot = true;
       forceImportAll = false;
     };
+  };
+
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-partuuid/318ff824-4038-4450-a84b-4a65c4faf9a8";
+    fsType = "vfat";
+    options = [ "umask=0077" ];
   };
 
   environment.systemPackages = [ pkgs.efibootmgr ];
