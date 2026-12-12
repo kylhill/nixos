@@ -100,15 +100,22 @@
 
   fonts = {
     packages = [
-      # Modern desktop fonts
+      # Development
       pkgs.nerd-fonts.caskaydia-cove
 
-      # Broad Unicode coverage
+      # Unicode
       pkgs.noto-fonts
 
-      # Microsoft fonts
+      # Microsoft compatibility
       pkgs.corefonts
       pkgs.vista-fonts
+
+      # Modern web fonts
+      pkgs.inter
+      pkgs.lato
+      pkgs.open-sans
+      pkgs.roboto
+      pkgs.roboto-mono
     ];
 
     fontconfig = {

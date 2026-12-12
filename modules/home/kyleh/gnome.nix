@@ -96,10 +96,8 @@ in
       highlight-current-line = true;
       indent-style = "space";
       show-line-numbers = true;
-      show-right-margin = false;
       style-scheme = "solarized-dark";
       tab-width = mkUint32 4;
-      use-system-font = true;
       wrap-text = false;
     };
 

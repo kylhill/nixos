@@ -69,11 +69,7 @@
     daemonCPUSchedPolicy = "batch";
     daemonIOSchedClass = "best-effort";
     daemonIOSchedPriority = 7;
-    optimise.dates = "monthly";
-    settings.build-dir = "/var/lib/nix-build";
   };
-
-  systemd.services.nix-daemon.serviceConfig.StateDirectory = "nix-build";
 
   services.zfs = {
     autoScrub = {
