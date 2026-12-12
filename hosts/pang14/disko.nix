@@ -18,9 +18,12 @@ _: {
 
           swap = {
             size = "40G";
+            uuid = "338c72e1-9877-4800-a415-16b4d675ef3b";
             content = {
               type = "swap";
               discardPolicy = "both";
+              priority = 10;
+              randomEncryption = true;
             };
           };
 

@@ -8,6 +8,7 @@
   imports = [
     inputs.disko.nixosModules.disko
     inputs.home-manager.nixosModules.home-manager
+    inputs.lanzaboote.nixosModules.lanzaboote
     inputs.sops-nix.nixosModules.sops
     ./disko.nix
     ./hardware.nix
@@ -32,13 +33,9 @@
 
     loader = {
       systemd-boot = {
-        enable = true;
+        enable = false;
         configurationLimit = 3;
         editor = false;
-        extraInstallCommands = ''
-          ${pkgs.gnused}/bin/sed -i 's/^default .*/default @saved/' /boot/loader/loader.conf
-          ${pkgs.gnugrep}/bin/grep -qx 'default @saved' /boot/loader/loader.conf
-        '';
       };
       efi = {
         canTouchEfiVariables = true;
@@ -46,9 +43,13 @@
       };
     };
 
-    zswap = {
+    lanzaboote = {
       enable = true;
-      maxPoolPercent = 20;
+      pkiBundle = "/var/lib/sbctl";
+      settings = {
+        default = "@saved";
+        reboot-for-bitlocker = false;
+      };
     };
 
     zfs = {
@@ -66,7 +67,16 @@
     options = [ "umask=0077" ];
   };
 
-  environment.systemPackages = [ pkgs.efibootmgr ];
+  zramSwap = {
+    enable = true;
+    priority = 100;
+  };
+
+  environment.systemPackages = [
+    pkgs.efibootmgr
+    pkgs.gnupg
+    pkgs.sbctl
+  ];
 
   nix = {
     daemonCPUSchedPolicy = "batch";
