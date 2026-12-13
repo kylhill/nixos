@@ -121,8 +121,12 @@ are ready. Check old checkouts for unmerged work before retiring them. Verify
 both HTTPS remotes with prompts disabled as the WSL user; keep a separate SSH
 push URL if needed. Review and back up conflicting shell files before the
 first activation. Back up Windows Terminal custom settings before bootstrap
-replaces them. Use `windows/verify.ps1` for native read-only manifest checks
-before wider rollout; replacement-machine bootstrap is not established by CI.
+replaces them. Check the Home manifests or shared configuration, respectively:
+
+```powershell
+./windows/verify.ps1 -Profile Home
+./windows/verify.ps1 -Scope Configuration
+```
 
 For maintenance:
 

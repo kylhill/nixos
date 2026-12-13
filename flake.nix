@@ -152,7 +152,6 @@
               (pkgs.lib.getBin pkgs.powershell)
               pkgs.shellcheck
               pkgs.statix
-              (pkgs.lib.getBin pkgs.nix-eval-jobs)
               pkgs.nix-tree
               pkgs.nvd
               (pkgs.lib.getBin pkgs.openssl)
