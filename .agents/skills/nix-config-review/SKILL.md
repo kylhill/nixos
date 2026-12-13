@@ -9,5 +9,5 @@ Read [the Nix-specific rubric](references/review-rubric.md) for the applicable
 module or dependency question. Prefer locked source and evaluated declarations
 over current upstream examples. Distinguish deliberate platform differences
 and ownership from accidental divergence. Follow [agent policy](../../../AGENTS.md)
-and use [closure tools](../../../README.md#review-tools-and-closure-analysis)
+and use [closure tools](../../../docs/operations.md#review-tools-and-closure-analysis)
 only when the exact roots and evidence support the comparison.

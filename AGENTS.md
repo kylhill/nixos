@@ -27,12 +27,12 @@
   do not recursively invoke `nix develop` or `nix-shell` merely to obtain tools. A routinely
   required tool that is absent belongs in the default development shell.
 - For tool selection and closure commands, see
-  [README.md](README.md#review-tools-and-closure-analysis).
+  [closure analysis](docs/operations.md#review-tools-and-closure-analysis).
 
 ## Validation
 
 - Select checks and consumers with the [nix-development skill](.agents/skills/nix-development/SKILL.md)
-  and [validation commands](README.md#development-and-validation). Do not stage
+  and [validation commands](README.md#getting-started). Do not stage
   files to validate. Review only the evidence needed for findings. Complete
   independent checks when blocked and report the exact gap and handoff command.
 - Never build full system/Home Manager closures, VMs, `nixosConfigurations`
@@ -45,7 +45,7 @@
 ## Preserve intentional policy
 
 - Keep Home Manager integrated into NixOS. For standalone-home migrations,
-  follow [the ownership and recovery guide](README.md) and coordinate dotfile/package/service ownership and handlers
+  follow [the operations guide](docs/operations.md) and coordinate dotfile/package/service ownership and handlers
   with Ansible; preserve mutable credentials and application state.
 - NetworkManager owns desktop networking and VPNs through
   `networking.networkmanager.ensureProfiles`; do not add parallel `wg-quick`

@@ -5,7 +5,7 @@ description: Select focused validation for this repository's NixOS and Home Mana
 
 # Nix development
 
-Follow [agent policy](../../../AGENTS.md) and [validation commands](../../../README.md#development-and-validation).
+Follow [agent policy](../../../AGENTS.md) and [validation commands](../../../README.md#getting-started).
 Resolve affected consumers through the host and home inventories and actual
 imports. A portable home change can reach integrated NixOS and standalone
 generic-Linux homes on different architectures. Evaluate a representative
