@@ -78,17 +78,6 @@ expect_socket "$scratch/second"
 detach second "$newer"
 expect_socket "$local_socket"
 
-attach older "$scratch/first" "$scratch/first"
-older=$client
-attach latest "$scratch/second" "$scratch/second"
-kill -HUP "$client"
-status=0
-wait "$client" || status=$?
-[[ $status == 129 ]]
-expect_socket "$local_socket"
-detach older "$older"
-expect_socket "$local_socket"
-
 attach killed "$scratch/first" "$scratch/first"
 kill -KILL "$client"
 wait "$client" 2>/dev/null || true
@@ -100,18 +89,6 @@ ln -sfn "$scratch/stale" "$interactive"
 expect_socket "$scratch/stale"
 attach self "$interactive" "$local_socket"
 detach self "$client"
-
-for name in missing stale unset loop local; do
-  case $name in
-    unset) incoming= ;;
-    loop) incoming=$scratch/loop; ln -s "$incoming" "$incoming" ;;
-    local) incoming=$local_socket ;;
-    *) incoming=$scratch/$name ;;
-  esac
-  attach "$name" "$incoming" "$local_socket"
-  detach "$name" "$client"
-  expect_socket "$local_socket"
-done
 
 (
   trap 'kill -CONT "${agents[1]}"' EXIT

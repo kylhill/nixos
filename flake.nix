@@ -55,20 +55,6 @@
       );
       forAllSystems = nixpkgs.lib.genAttrs devSystems;
       pkgsFor = system: nixpkgs.legacyPackages.${system};
-      shellFiles = builtins.filter (file: file != "") (
-        nixpkgs.lib.splitString "\n" (builtins.readFile ./tests/shell-files)
-      );
-      checkSource =
-        files:
-        nixpkgs.lib.fileset.toSource {
-          root = ./.;
-          fileset = nixpkgs.lib.fileset.unions (map (file: ./. + "/${file}") files);
-        };
-      shellSource = checkSource (shellFiles ++ [ "tests/shell-files" ]);
-      nixSource = nixpkgs.lib.fileset.toSource {
-        root = ./.;
-        fileset = nixpkgs.lib.fileset.fileFilter (file: file.hasExt "nix") ./.;
-      };
       mkPkgs =
         nixpkgsInput: system:
         import nixpkgsInput {
@@ -138,114 +124,6 @@
       nixosConfigurations = nixpkgs.lib.mapAttrs mkHost inventory.hosts;
       homeConfigurations = nixpkgs.lib.mapAttrs mkHome homeInventory;
 
-      # A named installable lets the runner batch mixed selections without
-      # builtins.getFlake or forcing unrelated configuration values.
-      lib.validation = {
-        inherit (inputs.self) nixosConfigurations homeConfigurations devShells;
-      };
-
-      checks = forAllSystems (
-        system:
-        let
-          pkgs = pkgsFor system;
-          fixtureCheck =
-            suite:
-            let
-              source =
-                if suite == "runner" then
-                  checkSource [
-                    "test.sh"
-                    "update.sh"
-                    "tests/shell-files"
-                    "tests/test-runner.sh"
-                    "tests/fixtures/validation-tool"
-                  ]
-                else if suite == "eval" then
-                  checkSource [
-                    "test.sh"
-                    "tests/test-eval.sh"
-                    "tests/fixtures/eval-flake.nix"
-                  ]
-                else if suite == "apply" then
-                  checkSource [
-                    "apply.sh"
-                    "tests/test-apply.sh"
-                    "tests/fixtures/apply-tool"
-                  ]
-                else
-                  checkSource [
-                    "windows"
-                    "scripts/update-wsl-repo.sh"
-                    "tests/fixtures/windows-ssh-config"
-                    "tests/test-windows.ps1"
-                    "tests/test-windows.sh"
-                    "tests/run-windows.sh"
-                  ];
-            in
-            pkgs.runCommand "${suite}-fixtures"
-              {
-                nativeBuildInputs =
-                  if suite == "windows" then
-                    [
-                      pkgs.bash
-                      pkgs.coreutils
-                      pkgs.powershell
-                      pkgs.git
-                      pkgs.openssh
-                      pkgs.gnused
-                    ]
-                  else
-                    [
-                      pkgs.bash
-                      pkgs.coreutils
-                      pkgs.git
-                      pkgs.gnugrep
-                    ]
-                    ++ nixpkgs.lib.optionals (suite == "eval") [
-                      (pkgs.lib.getBin pkgs.nix)
-                      (pkgs.lib.getBin pkgs.jq)
-                    ];
-              }
-              ''
-                bash ${source}/tests/test-${suite}.sh
-                touch $out
-              '';
-        in
-        {
-          apply-fixtures = fixtureCheck "apply";
-          runner-fixtures = fixtureCheck "runner";
-          eval-fixtures = fixtureCheck "eval";
-          windows-fixtures = fixtureCheck "windows";
-
-          formatting =
-            pkgs.runCommand "nixfmt-check"
-              {
-                nativeBuildInputs = [
-                  pkgs.findutils
-                  pkgs.nixfmt
-                ];
-              }
-              ''
-                find ${nixSource} -type f -name '*.nix' -exec nixfmt --check {} +
-                touch $out
-              '';
-
-          statix = pkgs.runCommand "statix-check" { nativeBuildInputs = [ pkgs.statix ]; } ''
-            statix check ${nixSource}
-            touch $out
-          '';
-
-          deadnix = pkgs.runCommand "deadnix-check" { nativeBuildInputs = [ pkgs.deadnix ]; } ''
-            deadnix --fail ${nixSource}
-            touch $out
-          '';
-
-          shellcheck = pkgs.runCommand "shellcheck" { nativeBuildInputs = [ pkgs.shellcheck ]; } ''
-            shellcheck ${nixpkgs.lib.escapeShellArgs (map (file: "${shellSource}/${file}") shellFiles)}
-            touch $out
-          '';
-        }
-      );
       formatter = forAllSystems (system: (pkgsFor system).nixfmt-tree);
 
       apps = forAllSystems (system: {

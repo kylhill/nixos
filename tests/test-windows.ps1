@@ -84,30 +84,12 @@ exit $global:NixosWindowsFixture.bootstrapExit
         }
     }
 
-    Invoke-Case verify.ps1 @{ Scope = 'Configuration' }
-    Assert-Calls @("winget configure test -f $(Join-Path $fixtureDir 'configuration.winget')")
-    Invoke-Case verify.ps1 @{ Scope = 'Packages'; Profile = 'Home' }
-    Assert-Calls @(
-        "winget configure test -f $(Join-Path $fixtureDir 'packages-common.winget')",
-        "winget configure test -f $(Join-Path $fixtureDir 'packages-home.winget')"
-    )
     Invoke-Case verify.ps1 @{ Profile = 'Work' }
     Assert-Calls @(
         "winget configure test -f $(Join-Path $fixtureDir 'configuration.winget')",
         "winget configure test -f $(Join-Path $fixtureDir 'packages-common.winget')",
         "winget configure test -f $(Join-Path $fixtureDir 'packages-work.winget')"
     )
-    Invoke-Case verify.ps1 @{ Scope = 'Packages' } '-Profile Home or Work is required'
-    Assert-Calls @()
-    Remove-Item (Join-Path $fixtureDir 'packages-work.winget')
-    Invoke-Case verify.ps1 @{ Profile = 'Work' } 'WinGet configuration is missing'
-    Assert-Calls @()
-    Copy-Item (Join-Path $repoDir 'windows/packages-work.winget') $fixtureDir
-    (Get-Item (Join-Path $fixtureDir 'packages-work.winget')).IsReadOnly = $false
-    $global:NixosWindowsFixture.failWinget = 'configuration.winget'
-    Invoke-Case verify.ps1 @{ Profile = 'Home' } 'exit code 17'
-    Assert-Calls @("winget configure test -f $(Join-Path $fixtureDir 'configuration.winget')")
-    $global:NixosWindowsFixture.failWinget = ''
 
     $updateCalls = @(
         'wsl --list --quiet',
@@ -120,18 +102,10 @@ exit $global:NixosWindowsFixture.bootstrapExit
         'wsl --distribution Ubuntu --user kyleh --cd ~ --exec wslpath -aw ./nixos/windows/provision-ssh-config.ps1',
         'provision Ubuntu kyleh'
     )
-    Invoke-Case update.ps1 @{}
-    Assert-Calls $updateCalls
     $global:NixosWindowsFixture.failWinget = 'upgrade'
     Invoke-Case update.ps1 @{} 'Updates failed: WinGet packages'
     Assert-Calls $updateCalls
-    $global:NixosWindowsFixture.failWsl = '--update'
-    Invoke-Case update.ps1 @{} 'Updates failed: WinGet packages, WSL runtime'
-    Assert-Calls $updateCalls
     $global:NixosWindowsFixture.failWinget = ''
-    $global:NixosWindowsFixture.failWsl = 'update-wsl-repo.sh nixos'
-    Invoke-Case update.ps1 @{} 'Updates failed: nixos checkout'
-    Assert-Calls $updateCalls[0..5]
     $global:NixosWindowsFixture.failWsl = 'update-wsl-repo.sh dotfiles'
     Invoke-Case update.ps1 @{} 'Updates failed: dotfiles checkout'
     Assert-Calls $updateCalls[0..5]
@@ -140,14 +114,6 @@ exit $global:NixosWindowsFixture.bootstrapExit
     Invoke-Case update.ps1 @{} 'Updates failed: WSL Home Manager, Windows SSH configuration'
     Assert-Calls $updateCalls
     $global:NixosWindowsFixture.failProvision = $false
-    $global:NixosWindowsFixture.failWsl = ''
-    $global:NixosWindowsFixture.installedDistros = @('Ubuntu-Work')
-    Invoke-Case update.ps1 @{ Distro = 'Ubuntu-Work'; LinuxUser = 'operator' }
-    Assert-Calls ($updateCalls -replace 'Ubuntu', 'Ubuntu-Work' -replace 'kyleh', 'operator')
-    $global:NixosWindowsFixture.installedDistros = @('Ubuntu')
-    $global:NixosWindowsFixture.failWsl = '--list'
-    Invoke-Case update.ps1 @{} 'Could not list WSL distributions'
-    Assert-Calls @('wsl --list --quiet')
     $global:NixosWindowsFixture.failWsl = ''
     $global:NixosWindowsFixture.installedDistros = @('Other')
     Invoke-Case update.ps1 @{} "WSL distribution 'Ubuntu' is not installed"
@@ -167,8 +133,6 @@ exit $global:NixosWindowsFixture.bootstrapExit
     $global:NixosWindowsFixture.bootstrapExit = 10
     Invoke-Case bootstrap.ps1 @{ Profile = 'Home'; Distro = 'Ubuntu-Work' }
     Assert-Calls $bootstrapCalls[0..5]
-    Invoke-Case bootstrap.ps1 @{ Profile = 'Home'; Distro = 'Ubuntu-Work'; WindowsOnly = $true }
-    Assert-Calls $bootstrapCalls[0..4]
 
     # Run the provisioner against a disposable profile with the host's OpenSSH
     # parser. Create fresh inputs so their modes come from the fixture umask

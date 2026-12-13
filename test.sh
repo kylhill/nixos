@@ -1,265 +1,104 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-repo_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-sandbox=false
-flake_ref=path:.
-mode=
-eval_refs=()
-eval_applies=()
-fixtures=()
-usage() {
-    echo 'usage: ./test.sh [--sandbox] [--path] SCOPE ...'
-    echo '  An explicit scope is required; --lint, --full, --ci and --native-checks exclude selected outputs.'
-    echo '  --native-checks build native lint derivations and any selected fixtures (no configuration evaluation)'
-    echo '  --ci            full validation plus all fixture suites'
-    echo '  --fixtures SUITE lint and runner/eval/apply/windows/all fixtures; repeatable and combinable'
-    echo '  --system HOST   lint and evaluate system assertions, without a system build'
-    echo '  --option-system HOST OPTION'
-    echo '                  inspect non-secret NixOS options, repeatable without lint'
-    echo '  --full          lint, evaluate all flake outputs and standalone homes (no host build)'
-    echo '  --lint          source checks only; no host, home, or development output evaluation'
-    echo '  --home NAME     lint and evaluate a selected home activation derivation; repeatable'
-    echo '  --integrated-home HOST USER'
-    echo '                  lint and evaluate only an integrated home activation derivation'
-    echo '  --dev SYSTEM    lint and evaluate all development shells for a system; repeatable'
-    echo '  --option-home NAME OPTION'
-    echo '                  inspect non-secret standalone home options, repeatable without lint'
-    echo '  --option-integrated-home HOST USER OPTION'
-    echo '                  inspect non-secret integrated home options, repeatable without lint'
-    echo '  --home, --integrated-home, --system and --dev are repeatable and combinable.'
-    echo '  --fixtures combines with lint, selected outputs, full evaluation or native checks; option scopes are exclusive.'
-    echo '  --sandbox       explicitly select the ordinary direct-tool loop; excludes --native-checks'
-    echo '  --path          compatibility flag; all scopes already use path:. including untracked files'
-}
-die() { echo "$*" >&2; exit 2; }
-safe_attr() { [[ $1 =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]; }
-safe_option() { [[ $1 =~ ^[a-zA-Z_][a-zA-Z0-9_-]*(\.[a-zA-Z_][a-zA-Z0-9_-]*)*$ ]]; }
-add_fixture() {
-    local suite=$1 existing
-    for existing in "${fixtures[@]}"; do
-        [[ $existing != "$suite" ]] || return 0
-    done
-    fixtures+=("$suite")
-}
-add_eval() {
-    eval_refs+=("$1")
-    eval_applies+=("${2:-}")
-}
-assertions_check='assertions: let failed = builtins.filter (item: !item.assertion) assertions; in if failed == [] then true else throw (builtins.concatStringsSep "\n" (map (item: item.message) failed))'
-while (($#)); do
-    case "$1" in
-        --sandbox) sandbox=true ;;
-        --path) : ;;
-        --lint|--full|--ci|--native-checks)
-            [[ -z $mode || $mode == "${1#--}" ]] || die 'Do not combine exclusive validation scopes.'
-            mode=${1#--}
-            ;;
-        --fixtures)
-            [[ $# -ge 2 ]] || die '--fixtures requires runner, eval, apply, windows or all.'
-            [[ $mode != option ]] || die 'An option check cannot be combined with fixtures.'
-            case "$2" in
-                runner|eval|apply|windows) add_fixture "$2" ;;
-                all) for suite in runner eval apply windows; do add_fixture "$suite"; done ;;
-                *) die '--fixtures requires runner, eval, apply, windows or all.' ;;
-            esac
-            shift
-            ;;
-        --home|--dev|--system)
-            if [[ $# -lt 2 ]] || ! safe_attr "$2"; then
-                die "$1 requires a safe attribute identifier (letter/underscore, then letters, digits, underscores or hyphens)."
-            fi
-            [[ -z $mode || $mode == selected ]] || die 'Do not combine exclusive validation scopes with selected outputs.'
-            mode=selected
-            case "$1" in
-                --home) add_eval "homeConfigurations.$2.activationPackage.drvPath" ;;
-                --dev) add_eval "devShells.$2" 'shells: builtins.mapAttrs (_: shell: shell.drvPath) shells' ;;
-                --system) add_eval "nixosConfigurations.$2.config.assertions" "$assertions_check" ;;
-            esac
-            shift
-            ;;
-        --integrated-home)
-            if [[ $# -lt 3 ]] || ! safe_attr "$2" || ! safe_attr "$3"; then
-                die '--integrated-home requires HOST USER, each a safe attribute identifier (letter/underscore, then letters, digits, underscores or hyphens).'
-            fi
-            [[ -z $mode || $mode == selected ]] || die 'Do not combine exclusive validation scopes with selected outputs.'
-            mode=selected
-            add_eval "nixosConfigurations.$2.config.home-manager.users.$3.home.activationPackage.drvPath"
-            shift 2
-            ;;
-        --option-home|--option-system)
-            if [[ $# -lt 3 ]] || ! safe_attr "$2" || ! safe_option "$3"; then
-                die "$1 requires NAME and a dotted OPTION path."
-            fi
-            [[ -z $mode || $mode == option ]] || die 'Option inspections cannot combine with completion scopes.'
-            mode=option
-            if [[ $1 == --option-home ]]; then
-                add_eval "homeConfigurations.$2.config.$3"
-            else
-                add_eval "nixosConfigurations.$2.config.$3"
-            fi
-            shift 2
-            ;;
-        --option-integrated-home)
-            if [[ $# -lt 4 ]] || ! safe_attr "$2" || ! safe_attr "$3" || ! safe_option "$4"; then
-                die '--option-integrated-home requires HOST, USER and a dotted OPTION path.'
-            fi
-            [[ -z $mode || $mode == option ]] || die 'Option inspections cannot combine with completion scopes.'
-            mode=option
-            add_eval "nixosConfigurations.$2.config.home-manager.users.$3.$4"
-            shift 3
-            ;;
-        --help|-h) usage; exit 0 ;;
-        *) die "Unknown argument: $1" ;;
-    esac
-    shift
-done
-if [[ -z $mode && ${#fixtures[@]} -gt 0 ]]; then mode=selected; fi
-[[ -n $mode ]] || die 'An explicit scope is required. See --help.'
-[[ $mode != option || ${#fixtures[@]} == 0 ]] || die 'An option check cannot be combined with fixtures.'
-[[ $mode != native-checks || $sandbox == false ]] || die '--native-checks cannot combine with --sandbox; use direct scopes or explicit small nix builds.'
-if [[ $mode == ci ]]; then
-    for suite in runner eval apply windows; do add_fixture "$suite"; done
-fi
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 export NIX_CONFIG="${NIX_CONFIG:-}"$'\nexperimental-features = nix-command flakes'
-cd "$repo_dir"
 
-selection_expression() {
-    local i value selection='flake: builtins.listToAttrs ['
-    for i in "${!eval_refs[@]}"; do
-        # All path segments pass safe_attr/safe_option before reaching here.
-        value="flake.${eval_refs[i]}"
-        if [[ -n ${eval_applies[i]} ]]; then value="(${eval_applies[i]}) ($value)"; fi
-        selection+=" { name = \"${eval_refs[i]}\"; value = $value; }"
-    done
-    printf '%s ]' "$selection"
+usage() {
+    cat <<'EOF'
+Usage: ./test.sh --lint | --ci | SELECTION ...
+  --lint                        Check source, without evaluating configurations
+  --ci                          Check source, evaluate all outputs, run fixtures
+  --system HOST                 Evaluate NixOS assertions
+  --home NAME                   Evaluate a standalone home activation derivation
+  --integrated-home HOST USER   Evaluate an integrated home activation derivation
+  --dev SYSTEM                  Evaluate the default development shell derivation
+Selections can be combined. No configuration is built or activated.
+EOF
 }
-if [[ $mode == option ]]; then
-    if ((${#eval_refs[@]} == 1)); then
-        exec nix eval "$flake_ref#${eval_refs[0]}" --json --no-update-lock-file
-    fi
-    # Inspection stdout is exactly one JSON value. Failed batches return Nix's
-    # error without printing partial results or running completion checks.
-    exec nix eval "$flake_ref#lib.validation" --json --no-update-lock-file \
-        --apply "$(selection_expression)"
-fi
+
+die() { echo "$*" >&2; exit 2; }
+safe_attr() { [[ ${1:-} =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]; }
+assertions='xs: let failed = builtins.filter (x: !x.assertion) xs; in if failed == [] then true else throw (builtins.concatStringsSep "\n" (map (x: x.message) failed))'
+paths=()
+transforms=()
+case ${1:-} in
+    --help|-h) usage; exit 0 ;;
+    --lint|--ci)
+        (($# == 1)) || die 'Source and CI scopes must be selected alone.'
+        mode=$1
+        ;;
+    *)
+        mode=selected
+        (($#)) || die 'Select a validation scope; see --help.'
+        while (($#)); do
+            safe_attr "${2:-}" || die "$1 requires an attribute name."
+            transform=
+            case $1 in
+                --system) path="nixosConfigurations.$2.config.assertions"; transform=$assertions ;;
+                --home) path="homeConfigurations.$2.activationPackage.drvPath" ;;
+                --dev) path="devShells.$2.default.drvPath" ;;
+                --integrated-home)
+                    safe_attr "${3:-}" || die "$1 also requires a user."
+                    path="nixosConfigurations.$2.config.home-manager.users.$3.home.activationPackage.drvPath"
+                    shift ;;
+                *) die "Unknown selection: $1" ;;
+            esac
+            paths+=("$path")
+            transforms+=("$transform")
+            shift 2
+        done
+        ;;
+esac
 
 failed=0
-run_stage() {
-    local description=$1 started=$SECONDS status=0
+check() {
+    printf '\n==> %s\n' "$1"
     shift
-    printf '\n==> %s\n' "$description"
-    "$@" || status=$?
-    printf '==> %s: exit %s (%ss)\n' "$description" "$status" "$((SECONDS - started))"
-    if ((status)); then failed=1; fi
-    return "$status"
-}
-printf 'Validation scope: %s; outputs: %s; fixtures: %s\n' \
-    "$mode" "${eval_refs[*]:-none}" "${fixtures[*]:-none}"
-mapfile -t shell_files < tests/shell-files
-run_stage 'Worktree whitespace' git diff --check || :
-run_stage 'Staged whitespace' git diff --cached --check || :
-check_shell_syntax() {
-    local script status=0
-    for script in "${shell_files[@]}"; do
-        bash -n "$script" || status=1
-    done
-    return "$status"
-}
-run_stage 'Shell syntax' check_shell_syntax || :
-run_stage 'Matching distribution releases' bash scripts/check-releases.sh || :
-
-build_native_checks() {
-    local system check
-    local refs=()
-    if ! system=$(nix eval --impure --raw --expr builtins.currentSystem); then
-        failed=1
-        return
-    fi
-    for check in formatting statix deadnix shellcheck; do
-        refs+=("$flake_ref#checks.$system.$check")
-    done
-    for check in "${fixtures[@]}"; do
-        refs+=("$flake_ref#checks.$system.$check-fixtures")
-    done
-    if ! run_stage 'Native checks' nix build --keep-going --no-link --no-update-lock-file "${refs[@]}"; then
-        # Evaluation failures may stop the batch before independent builds run.
-        for check in "${refs[@]}"; do
-            run_stage "Native check: $check" nix build --no-link --no-update-lock-file "$check" || :
-        done
-    fi
-}
-evaluate_selected() {
-    local i
-    local args
-    if ((${#eval_refs[@]} > 1)); then
-        if run_stage 'Selected output evaluation' nix eval "$flake_ref#lib.validation" --json \
-            --no-update-lock-file --apply "$(selection_expression)"; then
-            return
-        fi
-    fi
-    # One output stays direct. A failed batch retries every member, retaining
-    # detailed errors and checking the outputs after the first failure.
-    for i in "${!eval_refs[@]}"; do
-        args=(eval "$flake_ref#${eval_refs[i]}" --json --no-update-lock-file)
-        if [[ -n ${eval_applies[i]} ]]; then args+=(--apply "${eval_applies[i]}"); fi
-        run_stage "Evaluation: ${eval_refs[i]}" nix "${args[@]}" || :
-    done
+    "$@" || failed=1
 }
 
-if [[ $mode == native-checks ]]; then
-    build_native_checks
-else
-    for tool in nixfmt statix deadnix shellcheck; do
-        if ! command -v "$tool" >/dev/null 2>&1; then
-            echo "Cannot run $tool: expected on PATH from the default development shell." >&2
-            failed=1
-            continue
-        fi
-        runner=("$tool")
-        case "$tool" in
-            nixfmt)
-                mapfile -d '' -t nix_files < <(git ls-files --cached --others --exclude-standard -z -- '*.nix')
-                args=(--check)
-                for file in "${nix_files[@]}"; do
-                    if [[ -e $file || -L $file ]]; then
-                        args+=("$file")
-                    fi
-                done
-                if ((${#args[@]} == 1)); then continue; fi
+lint() {
+    local file
+    local -a nix_files=() shell_files=()
+    check 'Worktree whitespace' git diff --check
+    check 'Staged whitespace' git diff --cached --check
+    while IFS= read -r -d '' file; do
+        [[ -f $file ]] || continue
+        case $file in
+            *.nix) nix_files+=("$file") ;;
+            *.sh) shell_files+=("$file") ;;
+            tests/fixtures/*)
+                if head -n 1 -- "$file" | grep -q '^#!.*bash'; then
+                    shell_files+=("$file")
+                fi
                 ;;
-            statix) args=(check .) ;;
-            deadnix) args=(--fail .) ;;
-            shellcheck) args=("${shell_files[@]}") ;;
         esac
-        run_stage "Lint: $tool" "${runner[@]}" "${args[@]}" || :
-    done
+    done < <(git ls-files --cached --others --exclude-standard -z -- '*.nix' '*.sh' 'tests/fixtures/*')
+    for file in "${shell_files[@]}"; do bash -n "$file" || failed=1; done
+    check 'Matching distribution releases' bash scripts/check-releases.sh
+    if ((${#nix_files[@]})); then check 'Nix formatting' nixfmt --check "${nix_files[@]}"; fi
+    check 'Statix' statix check .
+    check 'Deadnix' deadnix --fail .
+    if ((${#shell_files[@]})); then check 'ShellCheck' shellcheck -- "${shell_files[@]}"; fi
+}
 
-    # Keep collecting independent failures, but do not spend time evaluating outputs
-    # after source checks fail.
-    if ((failed == 0)); then
-        if [[ $mode == full || $mode == ci ]]; then
-            run_stage 'Full flake evaluation (no builds)' nix flake check "$flake_ref" \
-                --no-build --all-systems --no-update-lock-file || :
-            run_stage 'All standalone home activation derivations' nix eval \
-                "$flake_ref#homeConfigurations" --no-update-lock-file --json \
-                --apply 'homes: builtins.mapAttrs (_: home: home.activationPackage.drvPath) homes' || :
-        else
-            evaluate_selected
-        fi
-    else
-        echo 'Source checks incomplete or failed; output evaluation skipped.' >&2
-    fi
-    if [[ $mode == ci ]]; then
-        run_stage 'CI cache fixtures' bash tests/test-ci-cache.sh || :
-    fi
-    # Fixtures are independent of source/output failures and always run.
-    for suite in "${fixtures[@]}"; do
-        run_stage "Fixtures: $suite" bash "tests/test-$suite.sh" || :
-    done
-fi
-if ((failed)); then
-    echo "Validation incomplete or failed (scope: $mode). No full build or activation ran." >&2
-    exit 1
-fi
-printf '\nSelected checks passed (scope: %s). No full build or activation ran.\n' "$mode"
+case $mode in
+    selected)
+        for i in "${!paths[@]}"; do
+            args=(eval "path:.#${paths[i]}" --json --no-update-lock-file)
+            if [[ -n ${transforms[i]} ]]; then args+=(--apply "${transforms[i]}"); fi
+            check "Evaluation: ${paths[i]}" nix "${args[@]}"
+        done
+        ;;
+    --lint) lint ;;
+    --ci)
+        lint
+        check 'Cross-system flake evaluation' nix flake check path:. --no-build --all-systems --no-update-lock-file
+        check 'Standalone home derivations' nix eval path:.#homeConfigurations --json --no-update-lock-file \
+            --apply 'homes: builtins.mapAttrs (_: home: home.activationPackage.drvPath) homes'
+        for suite in eval apply windows syntax-agent ci-cache; do
+            check "Fixtures: $suite" bash "tests/test-$suite.sh"
+        done
+        ;;
+esac
+exit "$failed"

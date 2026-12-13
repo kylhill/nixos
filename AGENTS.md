@@ -10,7 +10,7 @@
   `lib/inventory.nix`. Standalone homes use `lib/home-inventory.nix` separately.
 - Extend focused modules; compose capabilities explicitly rather than copying
   hosts or putting role policy in the universal base. Use lowercase, hyphenated
-  NixOS module filenames. Add abstractions for credible reuse.
+  NixOS module filenames.
 - Prefer structured NixOS/Home Manager options over generated files or shell
   activation scripts. Use `lib.mkIf` for optional configuration and assertions
   for required assumptions.
@@ -31,13 +31,10 @@
 
 ## Validation
 
-- Follow the [nix-development skill](.agents/skills/nix-development/SKILL.md)
-  to select checks and consumers; use [README's lightweight checks](README.md#1-inspect-and-run-lightweight-checks)
-  for commands, scope mechanics, and permission/cache diagnostics.
-- Use `./test.sh --sandbox SCOPE ...` with an explicit scope inside Codex.
-  Do not stage files just to validate. Read-only reviews need only checks that
-  substantiate findings. Complete independent checks when another is blocked;
-  report the exact failure and an outside-Codex handoff command when needed.
+- Select checks and consumers with the [nix-development skill](.agents/skills/nix-development/SKILL.md)
+  and [validation commands](README.md#development-and-validation). Do not stage
+  files to validate. Review only the evidence needed for findings. Complete
+  independent checks when blocked and report the exact gap and handoff command.
 - Never build full system/Home Manager closures, VMs, `nixosConfigurations`
   targets, or host checks. Never run `apply.sh`, `nixos-rebuild`, activation,
   switching, or rebooting; the user owns full builds and live deployment.
@@ -48,7 +45,7 @@
 ## Preserve intentional policy
 
 - Keep Home Manager integrated into NixOS. For standalone-home migrations,
-  follow `README.md` and coordinate dotfile/package/service ownership and handlers
+  follow [the ownership and recovery guide](README.md) and coordinate dotfile/package/service ownership and handlers
   with Ansible; preserve mutable credentials and application state.
 - NetworkManager owns desktop networking and VPNs through
   `networking.networkmanager.ensureProfiles`; do not add parallel `wg-quick`
@@ -88,6 +85,17 @@
 - Never automatically format, repartition, or roll back ZFS. Destructive operations
   require an explicit request and immediate device verification.
 
-Keep operator procedures in `README.md` and agent constraints here. If secrets
-procedures are added, place them in `secrets/README.md`. Avoid duplicating docs;
-add nested instructions only for different local commands or safety rules.
+## Maintenance policy
+
+Optimize for a personal homelab: native functionality, simplicity, least
+privilege, low resource use and minimal background activity. Prefer deletion
+over abstraction. Justify permanent tests, docs, helpers and dependencies by
+what native tools cannot provide. Avoid elaborate validation, candidate staging
+and deployment machinery. Remove obsolete artifacts instead of adding shims.
+
+Use temporary validation for ordinary changes and one-time fixes. Permanent
+fixtures protect consequential failures that native checks miss; do not
+restate declarative source, implementation details or upstream behavior.
+Source is authoritative. Document non-obvious constraints, contracts and
+actionable operator recovery, not historical reports, completed migrations,
+or temporary measurements. Report those in the conversation or commit.
