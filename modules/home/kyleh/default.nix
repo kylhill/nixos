@@ -2,6 +2,7 @@
 {
   _module.args.sshWorkstation = lib.mkDefault false;
   _module.args.sshLocalIdentity = lib.mkDefault false;
+  _module.args.sshMultiplexing = lib.mkDefault true;
   imports = [
     ./bash.nix
     ./git.nix

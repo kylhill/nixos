@@ -96,29 +96,10 @@
     };
   };
 
-  systemd.services.clear-ssh-control-sockets = {
-    description = "Remove SSH control sockets before sleep";
-    wantedBy = [ "sleep.target" ];
-    before = [ "sleep.target" ];
-
-    serviceConfig = {
-      Type = "oneshot";
-      User = config.infrastructure.user.name;
-    };
-
-    script = ''
-      socket_dir="${config.users.users.${config.infrastructure.user.name}.home}/.cache/ssh"
-
-      if [[ -d "$socket_dir" ]]; then
-        ${pkgs.findutils}/bin/find "$socket_dir" \
-          -maxdepth 1 -type s -name '*.sock' -delete
-      fi
-    '';
-  };
-
   sops.defaultSopsFile = ../../secrets/pang14.yaml;
 
   home-manager.users.${config.infrastructure.user.name} = {
+    _module.args.sshMultiplexing = false;
     imports = [
       ../../modules/home/kyleh/ai.nix
       ../../modules/home/kyleh/development.nix

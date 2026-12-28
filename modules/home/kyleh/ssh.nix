@@ -4,6 +4,7 @@
   networkHosts,
   sshWorkstation,
   sshLocalIdentity,
+  sshMultiplexing,
   ...
 }:
 let
@@ -20,7 +21,7 @@ in
     text = adminPublicKey + "\n";
   };
 
-  systemd.user.tmpfiles.rules = [ "d %h/.cache/ssh 0700 - - -" ];
+  systemd.user.tmpfiles.rules = lib.optionals sshMultiplexing [ "d %h/.cache/ssh 0700 - - -" ];
 
   programs.ssh = {
     enable = true;
@@ -44,13 +45,15 @@ in
 
       managed = {
         header = "Host ${managedHosts}";
-        ControlMaster = "auto";
-        ControlPath = "~/.cache/ssh/%C.sock";
-        ControlPersist = "10m";
         KbdInteractiveAuthentication = false;
         PasswordAuthentication = false;
         StrictHostKeyChecking = "accept-new";
         UpdateHostKeys = true;
+      }
+      // lib.optionalAttrs sshMultiplexing {
+        ControlMaster = "auto";
+        ControlPath = "~/.cache/ssh/%C.sock";
+        ControlPersist = "10m";
       };
 
       root-hosts = {
