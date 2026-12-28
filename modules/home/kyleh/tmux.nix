@@ -1,4 +1,9 @@
-{ pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   colors = import ./solarized.nix;
 in
@@ -10,6 +15,7 @@ in
     focusEvents = true;
     historyLimit = 50000;
     keyMode = "vi";
+    mouse = true;
     customPaneNavigationAndResize = true;
     resizeAmount = 10;
     prefix = "C-a";
@@ -42,7 +48,7 @@ in
       setw -g window-status-activity-style "bold"
       setw -g window-status-bell-style "bold"
 
-      set -as terminal-features ',xterm-256color:RGB'
+      set -as terminal-features ',xterm-256color:RGB:clipboard'
       set -ag update-environment WAYLAND_DISPLAY
 
       set -s extended-keys on
@@ -60,7 +66,8 @@ in
 
       bind -T copy-mode-vi v send-keys -X begin-selection
       bind -T copy-mode-vi C-v send-keys -X rectangle-toggle
-      bind -T copy-mode-vi y send-keys -X copy-selection-and-cancel
+      bind -T copy-mode-vi y send-keys -X copy-pipe-and-cancel
+      bind -T copy-mode-vi Enter send-keys -X copy-pipe-and-cancel
 
       bind c new-window -c "#{pane_current_path}"
       bind C-c new-window -c "#{pane_current_path}"
@@ -71,6 +78,10 @@ in
 
       bind -r < swap-window -t -1 \; select-window -t -1
       bind -r > swap-window -t +1 \; select-window -t +1
+    ''
+    + lib.optionalString (!config.targets.genericLinux.enable) ''
+      # GNOME Console may not handle OSC 52. Copy directly on the local desktop.
+      set -s copy-command 'if [ -n "$WAYLAND_DISPLAY" ]; then ${lib.getExe' pkgs.wl-clipboard "wl-copy"}; fi'
     '';
   };
 }

@@ -6,6 +6,7 @@
   ...
 }:
 let
+  colors = import ./solarized.nix;
   mkLuaMap = key: command: desc: {
     inherit key;
     mode = "n";
@@ -94,15 +95,39 @@ in
             hl["@lsp.typemod.function.defaultLibrary"] = { link = "Function" }
             hl["@lsp.typemod.method.defaultLibrary"] = { link = "Function" }
             hl["@lsp.typemod.type.defaultLibrary"] = { fg = colors.green }
-            hl.Visual = { bg = "#274642" }
+            hl.Visual = { fg = "${colors.base03}", bg = "${colors.yellow}" }
           end,
         })
         vim.cmd.colorscheme("NeoSolarized")
 
-        -- Without a local display, copy through tmux or SSH to the client terminal.
-        local remote = not (vim.env.WAYLAND_DISPLAY or vim.env.DISPLAY)
-          and (vim.env.TMUX or vim.env.SSH_CONNECTION or vim.env.SSH_TTY)
-        if remote then
+        -- Prefer the native desktop clipboard when it is available. Remote
+        -- tmux clients can write to the terminal clipboard via OSC 52.
+        if vim.env.WSL_DISTRO_NAME and not vim.env.SSH_CONNECTION
+          and vim.fn.executable("clip.exe") == 1 and vim.fn.executable("powershell.exe") == 1 then
+          local copy = { "clip.exe" }
+          local paste = {
+            "powershell.exe", "-NoLogo", "-NoProfile", "-Command",
+            '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::Write((Get-Clipboard -Raw) -replace "`r", "")',
+          }
+          vim.g.clipboard = {
+            name = "Windows clipboard",
+            copy = { ["+"] = copy, ["*"] = copy },
+            paste = { ["+"] = paste, ["*"] = paste },
+            cache_enabled = 0,
+          }
+        elseif not (vim.env.WAYLAND_DISPLAY or vim.env.DISPLAY)
+          and vim.env.TMUX and vim.fn.executable("tmux") == 1 then
+          local copy = { "tmux", "load-buffer", "-w", "-" }
+          local paste = { "tmux", "save-buffer", "-" }
+          vim.g.clipboard = {
+            name = "tmux",
+            copy = { ["+"] = copy, ["*"] = copy },
+            paste = { ["+"] = paste, ["*"] = paste },
+            cache_enabled = 0,
+          }
+        elseif not (vim.env.WAYLAND_DISPLAY or vim.env.DISPLAY)
+          and (vim.env.SSH_CONNECTION or vim.env.SSH_TTY) then
+          -- Direct SSH sessions can still copy through OSC 52.
           vim.o.clipboard = ""
           local osc52 = require("vim.ui.clipboard.osc52")
           vim.g.clipboard = {
@@ -111,6 +136,13 @@ in
             paste = { ["+"] = function() return {}, "v" end, ["*"] = function() return {}, "v" end },
             cache_enabled = 0,
           }
+          vim.api.nvim_create_autocmd("TextYankPost", {
+            callback = function()
+              if vim.v.event.operator == "y" and vim.v.event.regname == "" then
+                osc52.copy("+")(vim.v.event.regcontents)
+              end
+            end,
+          })
         end
       '';
 
@@ -276,7 +308,13 @@ in
           enable = true;
           settings.options = {
             globalstatus = true;
-            theme = "NeoSolarized";
+            theme.__raw = ''
+              (function()
+                local theme = require("lualine.themes.NeoSolarized")
+                theme.visual.a.bg = "${colors.yellow}"
+                return theme
+              end)()
+            '';
           };
         };
         noice = {
