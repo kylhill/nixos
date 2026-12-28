@@ -96,6 +96,8 @@
     };
   };
 
+  networking.networkmanager.wifi.powersave = false;
+
   sops.defaultSopsFile = ../../secrets/pang14.yaml;
 
   home-manager.users.${config.infrastructure.user.name} = {
@@ -108,6 +110,7 @@
     home.packages = [
       pkgs.ncdu
     ];
+    programs.ssh.settings."*".ServerAliveInterval = 15;
     home.stateVersion = "26.05";
   };
 

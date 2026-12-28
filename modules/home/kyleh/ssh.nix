@@ -98,7 +98,7 @@ in
         ForwardAgent = false;
         HashKnownHosts = true;
         ServerAliveCountMax = 3;
-        ServerAliveInterval = 60;
+        ServerAliveInterval = lib.mkDefault 60;
         User = config.home.username;
       };
     };

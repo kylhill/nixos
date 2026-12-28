@@ -32,7 +32,6 @@ in
               wifi = {
                 cloned-mac-address = "permanent";
                 mode = "infrastructure";
-                powersave = 3;
                 ssid = "tacomafia_LAN";
               };
               wifi-security = {
