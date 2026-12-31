@@ -1,9 +1,11 @@
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   colors = import ./solarized.nix;
 in
 {
   imports = [ ./neovim.nix ];
+
+  home.packages = [ pkgs.android-tools ];
 
   programs = {
     bat = {
